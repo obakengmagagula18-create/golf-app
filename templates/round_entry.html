@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">Submit Golf Round</h1>
+    
+    <!-- Entry Type Switcher -->
+    <div class="mb-6 bg-slate-100 p-1.5 rounded-xl flex">
+        <label class="flex-1 text-center py-2 text-sm font-semibold rounded-lg cursor-pointer transition bg-white shadow-sm text-slate-800" id="singleTabLabel">
+            <input type="radio" name="entry_type" value="single" checked onchange="switchEntryType()" class="hidden"> Single Player Entry
+        </label>
+        <label class="flex-1 text-center py-2 text-sm font-semibold rounded-lg cursor-pointer transition text-slate-500" id="batchTabLabel">
+            <input type="radio" name="entry_type" value="batch" onchange="switchEntryType()" class="hidden"> Batch Entry (Multiple)
+        </label>
+    </div>
+
+    <form action="/rounds/add" method="POST" class="space-y-6" id="roundForm">
+        <input type="hidden" name="entry_type" id="hiddenEntryType" value="single">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Single Player Selection -->
+            <div id="singlePlayerDiv">
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Player</label>
+                <select name="player_id" id="singlePlayerSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                    {% for p in players %}
+                    <option value="{{ p.id }}">{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Date Played</label>
+                <input type="date" id="date_played" name="date_played" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Course & Tee</label>
+            <select name="tee_id" id="teeSelect" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="">Select Course / Tee...</option>
+                {% for t in tees %}
+                <option value="{{ t.id }}">{{ t.course_name }} ({{ t.tee_name }} - Par {{ t.par }}, Slope {{ t.slope_rating }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Single Mode Entry Sub-Options -->
+        <div id="singleModeOptions">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Entry Mode</label>
+                <div class="flex space-x-6 mt-1">
+                    <label class="flex items-center space-x-2 text-sm font-medium">
+                        <input type="radio" name="entry_mode" value="gross" checked onchange="toggleMode()">
+                        <span>Total Gross Score Only</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-sm font-medium">
+                        <input type="radio" name="entry_mode" value="holes" onchange="toggleMode()">
+                        <span>Hole-by-Hole (Auto Net Double Bogey)</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="grossContainer" class="mt-4">
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Total Gross Score</label>
+                <input type="number" name="gross_score" min="50" max="150" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            </div>
+
+            <div id="holesContainer" class="hidden border-t border-slate-200 pt-4 mt-4">
+                <h3 class="font-bold text-slate-700 mb-3">Hole Scores</h3>
+                <div class="grid grid-cols-3 md:grid-cols-6 gap-3" id="holeInputs">
+                    <!-- Dynamically populated hole inputs -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Batch Mode Players & Scores Container -->
+        <div id="batchContainer" class="hidden border-t border-slate-200 pt-4">
+            <h3 class="font-bold text-slate-700 mb-2">Select Players & Enter Scores</h3>
+            <p class="text-xs text-slate-500 mb-4">Check the box next to each player who played and type their total gross score.</p>
+            <div class="space-y-3 max-h-72 overflow-y-auto pr-2">
+                {% for p in players %}
+                <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <label class="flex items-center space-x-3 cursor-pointer">
+                        <input type="checkbox" name="player_ids" value="{{ p.id }}" class="w-4 h-4 text-emerald-600 rounded">
+                        <span class="text-sm font-medium text-slate-800">{{ p.name }}</span>
+                    </label>
+                    <div class="w-32">
+                        <input type="number" name="gross_{{ p.id }}" placeholder="Gross Score" min="50" max="150" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-sm text-center">
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-lg text-sm transition">Save Round & Calculate Differential</button>
+    </form>
+</div>
+
+<script>
+function switchEntryType() {
+    const isBatch = document.querySelector('input[name="entry_type"][value="batch"]').checked;
+    document.getElementById('hiddenEntryType').value = isBatch ? 'batch' : 'single';
+    
+    const singleTab = document.getElementById('singleTabLabel');
+    const batchTab = document.getElementById('batchTabLabel');
+    const singleDiv = document.getElementById('singlePlayerDiv');
+    const singleOpts = document.getElementById('singleModeOptions');
+    const batchDiv = document.getElementById('batchContainer');
+    
+    if (isBatch) {
+        batchTab.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
+        batchTab.classList.remove('text-slate-500');
+        singleTab.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
+        singleTab.classList.add('text-slate-500');
+        
+        singleDiv.classList.add('hidden');
+        singleOpts.classList.add('hidden');
+        batchDiv.classList.remove('hidden');
+        document.getElementById('singlePlayerSelect').removeAttribute('required');
+    } else {
+        singleTab.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
+        singleTab.classList.remove('text-slate-500');
+        batchTab.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
+        batchTab.classList.add('text-slate-500');
+        
+        singleDiv.classList.remove('hidden');
+        singleOpts.classList.remove('hidden');
+        batchDiv.classList.add('hidden');
+        document.getElementById('singlePlayerSelect').setAttribute('required', 'required');
+    }
+}
+
+function toggleMode() {
+    const mode = document.querySelector('input[name="entry_mode"]:checked').value;
+    const grossDiv = document.getElementById('grossContainer');
+    const holesDiv = document.getElementById('holesContainer');
+    if (mode === 'gross') {
+        grossDiv.classList.remove('hidden');
+        holesDiv.classList.add('hidden');
+    } else {
+        grossDiv.classList.add('hidden');
+        holesDiv.classList.remove('hidden');
+        loadHoles();
+    }
+}
+
+async function loadHoles() {
+    const teeId = document.getElementById('teeSelect').value;
+    const container = document.getElementById('holeInputs');
+    container.innerHTML = '';
+    if (!teeId) return;
+    
+    const response = await fetch(`/tees/${teeId}/holes`);
+    const holes = await response.json();
+    
+    holes.forEach(h => {
+        container.innerHTML += `
+            <div class="bg-slate-50 p-2 rounded-lg border border-slate-200 text-xs">
+                <span class="font-bold text-slate-700 block mb-1">H. ${h.hole_number} (Par${h.par})</span>
+                <input type="number" name="hole_${h.hole_number}" value="${h.par}" min="1" max="15" required class="w-full border rounded px-1 py-1 text-center text-sm font-semibold">
+            </div>
+        `;
+    });
+}
+
+document.getElementById('teeSelect').addEventListener('change', () => {
+    const isBatch = document.querySelector('input[name="entry_type"][value="batch"]').checked;
+    if (!isBatch && document.querySelector('input[name="entry_mode"]:checked').value === 'holes') {
+        loadHoles();
+    }
+});
+
+// Auto-lock course selection based on date
+document.getElementById('date_played').addEventListener('change', async function() {
+    const selectedDate = this.value;
+    if (!selectedDate) return;
+    
+    const response = await fetch(`/api/get-course-by-date?date_played=${selectedDate}`);
+    const data = await response.json();
+    const teeSelect = document.getElementById('teeSelect');
+    
+    if (data.tee_id) {
+        teeSelect.value = data.tee_id;
+        teeSelect.setAttribute('disabled', 'disabled');
+        
+        let hidden = document.getElementById('hidden_tee_id');
+        if (!hidden) {
+            hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.id = 'hidden_tee_id';
+            hidden.name = 'tee_id';
+            document.getElementById('roundForm').appendChild(hidden);
+        }
+        hidden.value = data.tee_id;
+        alert("A course is already registered for this date. Course selection locked to maintain group consistency.");
+        
+        const isBatch = document.querySelector('input[name="entry_type"][value="batch"]').checked;
+        if (!isBatch && document.querySelector('input[name="entry_mode"]:checked').value === 'holes') {
+            loadHoles();
+        }
+    } else {
+        teeSelect.removeAttribute('disabled');
+        const hidden = document.getElementById('hidden_tee_id');
+        if (hidden) hidden.remove();
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,507 @@
+from fastapi import FastAPI, Request, Form, HTTPException
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+from database import (
+    init_db,
+    get_db_connection,
+    delete_round,
+    update_player_name,
+    delete_player,
+    get_course_for_date,
+    update_round,
+    delete_external_round
+)
+from handicap import (
+    calculate_differential,
+    calculate_hole_strokes,
+    calculate_course_handicap,
+    calculate_playing_handicap,
+    calculate_handicap_index,
+    get_lowest_differential_count
+)
+
+app = FastAPI(title="Golf Handicap Manager")
+templates = Jinja2Templates(directory="templates")
+
+@app.on_event("startup")
+def startup_event():
+    init_db()
+
+@app.get("/")
+def dashboard(request: Request):
+    conn = get_db_connection()
+    players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
+    player_data = []
+    for p in players:
+        rounds = conn.execute(
+            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
+            (p["id"],)
+        ).fetchall()
+        diffs = [r["score_differential"] for r in rounds]
+        h_index = calculate_handicap_index(diffs)
+        player_data.append({
+            "id": p["id"],
+            "name": p["name"],
+            "total_rounds": len(rounds),
+            "handicap_index": h_index if h_index is not None else "Unassigned"
+        })
+    conn.close()
+    return templates.TemplateResponse("index.html", {"request": request, "players": player_data})
+
+@app.post("/players/add")
+def add_player(name: str = Form(...)):
+    conn = get_db_connection()
+    conn.execute("INSERT INTO players (name) VALUES (?)", (name.strip(),))
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/", status_code=303)
+
+@app.get("/courses")
+def list_courses(request: Request):
+    conn = get_db_connection()
+    courses = conn.execute("SELECT * FROM courses ORDER BY course_name").fetchall()
+    course_list = []
+    for c in courses:
+        tees = conn.execute("SELECT * FROM tees WHERE course_id = ?", (c["id"],)).fetchall()
+        course_list.append({"course": c, "tees": tees})
+    conn.close()
+    return templates.TemplateResponse("courses.html", {"request": request, "courses": course_list})
+
+@app.get("/courses/add")
+def add_course_form(request: Request):
+    return templates.TemplateResponse("add_course.html", {"request": request})
+
+@app.post("/courses/add")
+async def add_course_submit(request: Request):
+    form_data = await request.form()
+    course_name = form_data.get("course_name")
+    location = form_data.get("location")
+    tee_name = form_data.get("tee_name")
+    course_rating = float(form_data.get("course_rating"))
+    slope_rating = int(form_data.get("slope_rating"))
+    par = int(form_data.get("par"))
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO courses (course_name, location) VALUES (?, ?)", (course_name, location))
+    course_id = cursor.lastrowid
+    cursor.execute(
+        "INSERT INTO tees (course_id, tee_name, course_rating, slope_rating, par) VALUES (?, ?, ?, ?, ?)",
+        (course_id, tee_name, course_rating, slope_rating, par)
+    )
+    tee_id = cursor.lastrowid
+    for i in range(1, 19):
+        h_par = int(form_data.get(f"par_{i}", 4))
+        h_si = int(form_data.get(f"si_{i}", i))
+        cursor.execute(
+            "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (?, ?, ?, ?)",
+            (tee_id, i, h_par, h_si)
+        )
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/courses", status_code=303)
+
+@app.get("/rounds/add")
+def round_entry_form(request: Request):
+    conn = get_db_connection()
+    players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
+    tees = conn.execute("""
+        SELECT tees.id, courses.course_name, tees.tee_name, tees.par, tees.slope_rating, tees.course_rating
+        FROM tees JOIN courses ON tees.course_id = courses.id
+        ORDER BY courses.course_name, tees.tee_name
+    """).fetchall()
+    conn.close()
+    return templates.TemplateResponse("round_entry.html", {"request": request, "players": players, "tees": tees})
+
+@app.get("/tees/{tee_id}/holes")
+def get_tee_holes(tee_id: int):
+    conn = get_db_connection()
+    holes = conn.execute("SELECT * FROM holes WHERE tee_id = ? ORDER BY hole_number", (tee_id,)).fetchall()
+    conn.close()
+    return [dict(h) for h in holes]
+
+@app.post("/rounds/add")
+async def round_entry_submit(request: Request):
+    form_data = await request.form()
+    entry_type = form_data.get("entry_type", "single")
+    tee_id = int(form_data.get("tee_id"))
+    date_played = form_data.get("date_played")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    existing_tee_id = get_course_for_date(date_played)
+    if existing_tee_id and existing_tee_id != tee_id:
+        conn.close()
+        raise HTTPException(
+            status_code=400,
+            detail="Conflict: A different course is already registered for this date. All players must play the same course on the same date."
+        )
+
+    tee = cursor.execute("SELECT * FROM tees WHERE id = ?", (tee_id,)).fetchone()
+    if entry_type == "batch":
+        player_ids = form_data.getlist("player_ids")
+        for p_id_str in player_ids:
+            p_id = int(p_id_str)
+            gross_str = form_data.get(f"gross_{p_id}")
+            if gross_str and gross_str.strip():
+                gross_score = int(gross_str)
+                adjusted_gross_score = gross_score
+                score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], adjusted_gross_score)
+                cursor.execute(
+                    "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, ?, ?, ?)",
+                    (p_id, tee_id, date_played, gross_score, adjusted_gross_score, score_diff)
+                )
+        conn.commit()
+        conn.close()
+        return RedirectResponse(url="/", status_code=303)
+    else:
+        player_id = int(form_data.get("player_id"))
+        entry_mode = form_data.get("entry_mode")
+        if entry_mode == "gross":
+            gross_score = int(form_data.get("gross_score"))
+            adjusted_gross_score = gross_score
+            score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], adjusted_gross_score)
+            cursor.execute(
+                "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, ?, ?, ?)",
+                (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_diff)
+            )
+        else:
+            past_rounds = cursor.execute(
+                "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
+                (player_id,)
+            ).fetchall()
+            diffs = [r["score_differential"] for r in past_rounds]
+            h_index = calculate_handicap_index(diffs)
+            ch = calculate_course_handicap(h_index, tee["slope_rating"], tee["course_rating"], tee["par"])
+            holes = cursor.execute("SELECT * FROM holes WHERE tee_id = ? ORDER BY hole_number", (tee_id,)).fetchall()
+            hole_map = {h["hole_number"]: h for h in holes}
+            cursor.execute(
+                "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, 0, 0, 0)",
+                (player_id, tee_id, date_played)
+            )
+            round_id = cursor.lastrowid
+            total_gross = 0
+            total_adjusted = 0
+            for i in range(1, 19):
+                strokes = int(form_data.get(f"hole_{i}", 4))
+                total_gross += strokes
+                h_info = hole_map.get(i)
+                if h_info:
+                    strokes_received = calculate_hole_strokes(ch, h_info["stroke_index"])
+                    max_score = h_info["par"] + 2 + strokes_received
+                    adj_strokes = min(strokes, max_score)
+                else:
+                    adj_strokes = strokes
+                total_adjusted += adj_strokes
+                cursor.execute(
+                    "INSERT INTO hole_scores (round_id, hole_number, strokes, adjusted_strokes) VALUES (?, ?, ?, ?)",
+                    (round_id, i, strokes, adj_strokes)
+                )
+            score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], total_adjusted)
+            cursor.execute(
+                "UPDATE rounds SET gross_score = ?, adjusted_gross_score = ?, score_differential = ? WHERE id = ?",
+                (total_gross, total_adjusted, score_diff, round_id)
+            )
+        conn.commit()
+        conn.close()
+        return RedirectResponse(url=f"/players/{player_id}", status_code=303)
+
+@app.post("/players/{player_id}/batch-rounds")
+async def batch_add_player_rounds(player_id: int, request: Request):
+    form_data = await request.form()
+    game_keys = form_data.getlist("game_keys")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    for key in game_keys:
+        gross_str = form_data.get(f"score_{key}")
+        if gross_str and gross_str.strip():
+            date_played, tee_id_str = key.split("::")
+            tee_id = int(tee_id_str)
+            gross_score = int(gross_str)
+            existing = cursor.execute(
+                "SELECT id FROM rounds WHERE player_id = ? AND date_played = ?",
+                (player_id, date_played)
+            ).fetchone()
+            if not existing:
+                tee = cursor.execute("SELECT slope_rating, course_rating FROM tees WHERE id = ?", (tee_id,)).fetchone()
+                score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], gross_score)
+                cursor.execute(
+                    "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, ?, ?, ?)",
+                    (player_id, tee_id, date_played, gross_score, gross_score, score_diff)
+                )
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url=f"/players/{player_id}", status_code=303)
+
+@app.get("/players/{player_id}")
+def player_detail(request: Request, player_id: int):
+    conn = get_db_connection()
+    player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+    rounds = conn.execute("""
+        SELECT rounds.*, courses.course_name, tees.tee_name
+        FROM rounds
+        JOIN tees ON rounds.tee_id = tees.id
+        JOIN courses ON tees.course_id = courses.id
+        WHERE rounds.player_id = ?
+        ORDER BY rounds.date_played DESC, rounds.id DESC
+    """, (player_id,)).fetchall()
+    all_game_dates = conn.execute("""
+        SELECT DISTINCT rounds.date_played, rounds.tee_id, courses.course_name, tees.tee_name
+        FROM rounds
+        JOIN tees ON rounds.tee_id = tees.id
+        JOIN courses ON tees.course_id = courses.id
+        ORDER BY rounds.date_played DESC
+    """).fetchall()
+
+    played_dates = {r["date_played"] for r in rounds}
+    unplayed_games = [g for g in all_game_dates if g["date_played"] not in played_dates]
+
+    diffs = [r["score_differential"] for r in rounds]
+    h_index = calculate_handicap_index(diffs)
+    lowest_count = get_lowest_differential_count(len(rounds))
+    used_indices = set()
+    if len(diffs) > 0:
+        n = len(diffs)
+        sample = diffs[:20] if n >= 20 else diffs[:n]
+        sorted_sample = sorted(enumerate(sample), key=lambda x: x[1])
+        lowest_items = sorted_sample[:lowest_count]
+        used_indices = {item[0] for item in lowest_items}
+    rounds_audit = []
+    for idx, r in enumerate(rounds):
+        rounds_audit.append({
+            "round": r,
+            "is_used": idx in used_indices and len(diffs) >= 5
+        })
+    conn.close()
+    return templates.TemplateResponse("player_detail.html", {
+        "request": request,
+        "player": player,
+        "rounds_audit": rounds_audit,
+        "handicap_index": h_index if h_index is not None else "Unassigned",
+        "total_rounds": len(rounds),
+        "lowest_count": lowest_count,
+        "unplayed_games": unplayed_games
+    })
+
+@app.get("/gameday")
+def gameday(request: Request):
+    selected_tee_id = request.query_params.get("tee_id")
+    raw_allowance = request.query_params.get("allowance", "100")
+    try:
+        allowance = float(raw_allowance)
+    except ValueError:
+        allowance = 100.0
+
+    conn = get_db_connection()
+    courses = conn.execute("""
+        SELECT tees.id, courses.course_name, tees.tee_name, tees.slope_rating, tees.course_rating, tees.par
+        FROM tees JOIN courses ON tees.course_id = courses.id
+        ORDER BY courses.course_name, tees.tee_name
+    """).fetchall()
+    player_handicaps = []
+    selected_tee = None
+    if selected_tee_id:
+        selected_tee_id = int(selected_tee_id)
+        selected_tee = conn.execute("SELECT tees.*, courses.course_name FROM tees JOIN courses ON tees.course_id = courses.id WHERE tees.id = ?", (selected_tee_id,)).fetchone()
+        players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
+        for p in players:
+            rounds = conn.execute("SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC", (p["id"],)).fetchall()
+            diffs = [r["score_differential"] for r in rounds]
+            h_index = calculate_handicap_index(diffs)
+            if h_index is not None:
+                ch = calculate_course_handicap(h_index, selected_tee["slope_rating"], selected_tee["course_rating"], selected_tee["par"])
+                ph = calculate_playing_handicap(ch, allowance)
+            else:
+                ch = "N/A"
+                ph = "N/A"
+
+            player_handicaps.append({
+                "name": p["name"],
+                "handicap_index": h_index if h_index is not None else "Unassigned",
+                "course_handicap": ch,
+                "playing_handicap": ph
+            })
+    conn.close()
+    return templates.TemplateResponse("gameday.html", {
+        "request": request,
+        "courses": courses,
+        "selected_tee_id": selected_tee_id,
+        "selected_tee": selected_tee,
+        "player_handicaps": player_handicaps,
+        "allowance": int(allowance)
+    })
+
+@app.post("/round/delete/{round_id}")
+def handle_delete_round(round_id: int):
+    delete_round(round_id)
+    return RedirectResponse(url="/", status_code=303)
+
+@app.post("/player/edit/{player_id}")
+def handle_edit_player(player_id: int, name: str = Form(...)):
+    update_player_name(player_id, name)
+    return RedirectResponse(url="/", status_code=303)
+
+@app.post("/player/delete/{player_id}")
+def handle_delete_player(player_id: int):
+    delete_player(player_id)
+    return RedirectResponse(url="/", status_code=303)
+
+@app.get("/api/get-course-by-date")
+def api_get_course_by_date(date_played: str):
+    tee_id = get_course_for_date(date_played)
+    return {"tee_id": tee_id}
+
+@app.post("/round/edit/{round_id}")
+async def handle_edit_round(round_id: int, request: Request):
+    form_data = await request.form()
+    gross = int(form_data.get("gross_score"))
+    adj_gross = int(form_data.get("adjusted_gross_score"))
+    conn = get_db_connection()
+    row = conn.execute("""
+        SELECT tees.slope_rating, tees.course_rating, rounds.player_id
+        FROM rounds
+        JOIN tees ON rounds.tee_id = tees.id
+        WHERE rounds.id = ?
+    """, (round_id,)).fetchone()
+    if row:
+        diff = calculate_differential(row["slope_rating"], row["course_rating"], adj_gross)
+        update_round(round_id, gross, adj_gross, diff)
+        player_id = row["player_id"]
+    else:
+        player_id = ""
+    conn.close()
+    return RedirectResponse(url=f"/players/{player_id}", status_code=303)
+
+
+# --- AUDITOR ROUTES ---
+
+@app.get("/audit")
+def audit_dashboard(request: Request):
+    conn = get_db_connection()
+    players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
+    conn.close()
+    return templates.TemplateResponse("audit_select.html", {"request": request, "players": players})
+
+@app.get("/audit/{player_id}")
+def audit_player(request: Request, player_id: int):
+    conn = get_db_connection()
+    player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+    
+    # Get local rounds
+    local_rounds = conn.execute("""
+        SELECT date_played, score_differential, gross_score
+        FROM rounds WHERE player_id = ?
+        ORDER BY date_played DESC
+    """, (player_id,)).fetchall()
+    
+    # Get external rounds ledger
+    ext_rounds = conn.execute("""
+        SELECT id, date_played, course_name, gross_score, course_rating, slope_rating, score_differential
+        FROM external_rounds WHERE player_id = ?
+        ORDER BY date_played DESC
+    """, (player_id,)).fetchall()
+    
+    local_diffs = [r["score_differential"] for r in local_rounds]
+    official_hi = calculate_handicap_index(local_diffs)
+    
+    hna_handicap = player["hna_handicap"]
+    
+    # If HNA Handicap is explicitly given, it takes precedence for calculation metrics
+    if hna_handicap is not None:
+        reimagined_hi = hna_handicap
+        variance_pct = 0.0
+        if hna_handicap > 0 and official_hi is not None:
+            variance_pct = ((official_hi - hna_handicap) / hna_handicap) * 100
+        ext_count_display = "Official HNA"
+    else:
+        ext_diffs = [r["score_differential"] for r in ext_rounds]
+        avg_local_diff = sum(local_diffs) / len(local_diffs) if local_diffs else 0.0
+        avg_ext_diff = sum(ext_diffs) / len(ext_diffs) if ext_diffs else 0.0
+        variance_pct = 0.0
+        if avg_ext_diff > 0:
+            variance_pct = ((avg_local_diff - avg_ext_diff) / avg_ext_diff) * 100
+
+        combined_records = []
+        for r in local_rounds:
+            combined_records.append({"date": r["date_played"], "diff": r["score_differential"], "type": "Local"})
+        for r in ext_rounds:
+            combined_records.append({"date": r["date_played"], "diff": r["score_differential"], "type": "External"})
+        
+        combined_records.sort(key=lambda x: x["date"], reverse=True)
+        recent_20 = [r["diff"] for r in combined_records[:20]]
+        reimagined_hi = calculate_handicap_index(recent_20)
+        ext_count_display = len(ext_rounds)
+
+    # Calculate Re-imagined Playing Handicap for Gameday projection
+    selected_tee_id = request.query_params.get("tee_id")
+    playing_handicap = None
+    selected_tee = None
+    courses = conn.execute("""
+        SELECT tees.id, courses.course_name, tees.tee_name, tees.slope_rating, tees.course_rating, tees.par
+        FROM tees JOIN courses ON tees.course_id = courses.id
+        ORDER BY courses.course_name, tees.tee_name
+    """).fetchall()
+
+    if selected_tee_id and reimagined_hi is not None:
+        selected_tee = conn.execute("""
+            SELECT tees.*, courses.course_name
+            FROM tees JOIN courses ON tees.course_id = courses.id
+            WHERE tees.id = ?
+        """, (selected_tee_id,)).fetchone()
+        if selected_tee:
+            ch = calculate_course_handicap(reimagined_hi, selected_tee["slope_rating"], selected_tee["course_rating"], selected_tee["par"])
+            playing_handicap = calculate_playing_handicap(ch, 100)
+
+    conn.close()
+    return templates.TemplateResponse("audit.html", {
+        "request": request,
+        "player": player,
+        "local_count": len(local_rounds),
+        "ext_count": ext_count_display,
+        "hna_handicap": hna_handicap,
+        "variance_pct": round(variance_pct, 1),
+        "official_hi": official_hi if official_hi is not None else "N/A",
+        "reimagined_hi": reimagined_hi if reimagined_hi is not None else "N/A",
+        "ext_rounds": ext_rounds,
+        "courses": courses,
+        "selected_tee_id": selected_tee_id,
+        "playing_handicap": playing_handicap,
+        "selected_tee": selected_tee
+    })
+
+@app.post("/audit/{player_id}/hna")
+async def update_hna_handicap(player_id: int, request: Request):
+    form_data = await request.form()
+    hna_str = form_data.get("hna_handicap")
+    hna_val = float(hna_str) if hna_str and hna_str.strip() else None
+    conn = get_db_connection()
+    conn.execute("UPDATE players SET hna_handicap = ? WHERE id = ?", (hna_val, player_id))
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
+
+@app.post("/audit/{player_id}/add")
+async def add_audit_score(player_id: int, request: Request):
+    form_data = await request.form()
+    date_played = form_data.get("date_played")
+    course_name = form_data.get("course_name")
+    gross_score = int(form_data.get("gross_score"))
+    course_rating = float(form_data.get("course_rating"))
+    slope_rating = int(form_data.get("slope_rating"))
+    score_diff = calculate_differential(slope_rating, course_rating, gross_score)
+    conn = get_db_connection()
+    conn.execute(
+        "INSERT INTO external_rounds (player_id, date_played, course_name, gross_score, course_rating, slope_rating, score_differential) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (player_id, date_played, course_name, gross_score, course_rating, slope_rating, score_diff)
+    )
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
+
+@app.post("/audit/delete/{ext_round_id}")
+def handle_delete_ext_round(ext_round_id: int, request: Request):
+    player_id = request.query_params.get("player_id")
+    delete_external_round(ext_round_id)
+    return RedirectResponse(url=f"/audit/{player_id}", status_code=303)

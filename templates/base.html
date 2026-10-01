@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Golf Handicap Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+    <nav class="bg-emerald-800 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+            <a href="/" class="text-xl font-bold tracking-wide flex items-center space-x-2">
+                <span>⛳ Golf Handicap Manager</span>
+            </a>
+            <div class="space-x-6 text-sm font-medium">
+                <a href="/" class="hover:text-emerald-200 transition">Dashboard</a>
+                <a href="/audit" class="hover:text-emerald-200 transition">Auditor</a>
+                <a href="/courses" class="hover:text-emerald-200 transition">Courses</a>
+                <a href="/rounds/add" class="hover:text-emerald-200 transition">Enter Round</a>
+                <a href="/gameday" class="hover:text-emerald-200 transition">Game Day</a>
+
+            </div>
+        </div>
+    </nav>
+    <main class="max-w-7xl mx-auto px-4 py-8 flex-grow w-full">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="bg-slate-800 text-slate-400 py-4 text-center text-xs">
+        &copy; 2026 Private Playing Group Handicap System • Local Standalone App
+    </footer>
+</body>
+</html>

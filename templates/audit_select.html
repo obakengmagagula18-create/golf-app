@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-3xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-2">Handicap Auditor</h1>
+    <p class="text-slate-500 mb-6 text-sm">Select a player to analyze their local performance against their external scores (HNA/Gamebook).</p>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {% for player in players %}
+        <a href="/audit/{{ player.id }}" class="block p-4 border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+            <span class="font-bold text-slate-700">{{ player.name }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

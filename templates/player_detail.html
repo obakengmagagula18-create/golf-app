@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800">{{ player.name }}</h1>
+        <p class="text-xs text-slate-500">Member since {{ player.created_at }}</p>
+    </div>
+    <div class="mt-4 md:mt-0 bg-emerald-50 border border-emerald-200 px-6 py-3 rounded-xl text-center">
+        <span class="text-xs uppercase font-semibold text-emerald-800 block">Current Handicap Index</span>
+        <span class="text-3xl font-extrabold text-emerald-700">{{ handicap_index }}</span>
+    </div>
+</div>
+
+{% if unplayed_games %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
+    <div class="border-b border-slate-100 pb-3 mb-4">
+        <h2 class="text-lg font-bold text-slate-800">Batch Score Entry for Unrecorded Past Games</h2>
+        <p class="text-xs text-slate-500">Below are registered dates/courses played by other players. Enter scores directly for {{ player.name }} across multiple dates at once.</p>
+    </div>
+    <form action="/players/{{ player.id }}/batch-rounds" method="POST" class="space-y-4">
+        <div class="space-y-3 max-h-80 overflow-y-auto pr-2">
+            {% for g in unplayed_games %}
+            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+                <div>
+                    <span class="font-bold text-slate-800 text-sm block">{{ g.date_played }}</span>
+                    <span class="text-xs text-slate-600">{{ g.course_name }} ({{ g.tee_name }})</span>
+                </div>
+                <div class="w-32 flex items-center gap-2">
+                    <input type="hidden" name="game_keys" value="{{ g.date_played }}::{{ g.tee_id }}">
+                    <input type="number" name="score_{{ g.date_played }}::{{ g.tee_id }}" placeholder="Gross Score" min="50" max="150" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-center">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-medium px-6 py-2 rounded-lg text-sm transition">Save Batch Scores</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+        <h2 class="text-lg font-bold text-slate-700">Recent Rounds & Calculation Audit Trail</h2>
+        <span class="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-600 font-medium">Total Rounds Stored: {{ total_rounds }} (Using lowest {{ lowest_count }})</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                    <th class="px-6 py-3">Date</th>
+                    <th class="px-6 py-3">Course / Tee</th>
+                    <th class="px-6 py-3 text-center">Gross</th>
+                    <th class="px-6 py-3 text-center">Adjusted Gross</th>
+                    <th class="px-6 py-3 text-center">Differential</th>
+                    <th class="px-6 py-3 text-center">Used in Index</th>
+                    <th class="px-6 py-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+                {% for item in rounds_audit %}
+                <tr class="hover:bg-slate-50 transition {% if item.is_used %}bg-emerald-50/50{% endif %}">
+                    <td class="px-6 py-4 font-medium text-slate-800">{{ item.round.date_played }}</td>
+                    <td class="px-6 py-4 text-slate-600">{{ item.round.course_name }} ({{ item.round.tee_name }})</td>
+                    <td class="px-6 py-4 text-center font-semibold text-slate-700">{{ item.round.gross_score }}</td>
+                    <td class="px-6 py-4 text-center font-semibold text-slate-700">{{ item.round.adjusted_gross_score }}</td>
+                    <td class="px-6 py-4 text-center font-bold text-emerald-700">{{ item.round.score_differential }}</td>
+                    <td class="px-6 py-4 text-center">
+                        {% if item.is_used %}
+                        <span class="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-bold">Yes</span>
+                        {% else %}
+                        <span class="text-slate-400 text-xs font-medium">No</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-right flex justify-end gap-3 items-center">
+                        <button onclick="editRound({{ item.round.id }}, {{ item.round.gross_score }}, {{ item.round.adjusted_gross_score }})" class="text-blue-600 hover:text-blue-800 font-semibold">Edit</button>
+                        <form action="/round/delete/{{ item.round.id }}" method="POST" onsubmit="return confirm('Delete this score? It will instantly change their handicap.');" class="inline">
+                            <button type="submit" class="text-red-600 hover:text-red-800 font-semibold">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="px-6 py-8 text-center text-slate-400">No rounds recorded for this player yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Hidden form to handle round edits without a separate page -->
+<form id="editRoundForm" method="POST" style="display:none;">
+    <input type="hidden" name="gross_score" id="editGross">
+    <input type="hidden" name="adjusted_gross_score" id="editAdj">
+</form>
+
+<script>
+function editRound(id, oldGross, oldAdj) {
+    let newGross = prompt("Enter the corrected TOTAL GROSS score:", oldGross);
+    if (!newGross || isNaN(newGross)) return;
+    
+    let newAdj = prompt("Enter the corrected ADJUSTED GROSS score (after Net Double Bogey caps):", newGross);
+    if (!newAdj || isNaN(newAdj)) return;
+    
+    let form = document.getElementById('editRoundForm');
+    form.action = "/round/edit/" + id;
+    document.getElementById('editGross').value = newGross;
+    document.getElementById('editAdj').value = newAdj;
+    form.submit();
+}
+</script>
+{% endblock %}
