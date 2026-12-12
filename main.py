@@ -756,8 +756,43 @@ def leaderboard_page(request: Request):
         },
     )
 
-@app.get("/leaderboard")
-def leaderboard_page(request: Request):
+@app.post("/leaderboard/record")
+async def record_game_leaderboard(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    game_date = (form_data.get("game_date") or "").strip()
+    tee_id_raw = form_data.get("tee_id")
+    tee_id = int(tee_id_raw) if tee_id_raw and tee_id_raw.strip() else None
+
+    if not game_date:
+        return RedirectResponse(url="/leaderboard", status_code=303)
+
+    conn = get_db_connection()
+    players = conn.execute("SELECT id FROM players").fetchall()
+
+    for p in players:
+        pid = p["id"]
+        attended = form_data.get(f"attended_{pid}") == "on"
+        pos_raw = (form_data.get(f"pos_{pid}") or "").strip()
+        position = int(pos_raw) if (attended and pos_raw.isdigit() and int(pos_raw) > 0) else None
+        pts = points_for_position(position, attended=attended)
+
+        conn.execute("""
+            INSERT INTO game_points (game_date, tee_id, player_id, finish_position, points_earned, attended)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(game_date, player_id) DO UPDATE SET
+                tee_id = excluded.tee_id,
+                finish_position = excluded.finish_position,
+                points_earned = excluded.points_earned,
+                attended = excluded.attended
+        """, (game_date, tee_id, pid, position, pts, 1 if attended else 0))
+
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/leaderboard", status_code=303)
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
