@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
 
-<!-- 1. Header Section with Golf Course Background, Time Greeting & Larger BIG Avatar -->
-<section class="relative text-white px-8 pt-7 pb-9 shadow-md overflow-hidden bg-[#0e5a2c]">
+<!-- 1. Header Section with High-Contrast Golf Course Background, Time Greeting & Larger BIG Avatar -->
+<section class="relative text-white px-8 pt-7 pb-9 shadow-md overflow-hidden bg-[#0b3b1e]">
     <div
         class="absolute inset-0 bg-cover bg-center"
-        style="background-image: url('https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?auto=format&fit=crop&w=1920&q=80');"
+        style="background-image: url('https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=1920&q=80');"
     ></div>
-    <div class="absolute inset-0 bg-gradient-to-r from-[#14241b]/92 via-[#0e5a2c]/82 to-[#14241b]/75"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0d1f16]/95 via-[#0b3b1e]/88 to-[#0d1f16]/82"></div>
 
     <div class="relative z-10 max-w-6xl mx-auto">
         <div class="flex items-center justify-between gap-4 mb-6">
             <div>
-                <p class="text-[11px] uppercase tracking-[0.2em] text-emerald-300 font-semibold mb-1">
+                <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-emerald-200 bg-[#0d1f16]/80 border border-emerald-400/30 px-2.5 py-0.5 rounded mb-2 font-semibold">
                     Brethren In Golf (BIG)
-                </p>
-                <h1 id="time-greeting" class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                </span>
+                <h1 id="time-greeting" class="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-sm">
                     {{ greeting_fallback|default('Good Evening') }} {{ (current_user.split()[0] if current_user else 'Golfer') }}
                 </h1>
             </div>
@@ -32,11 +32,11 @@
 
         <!-- Stat Summary Boxes (Members & Games Played) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-xl mb-7">
-            <div class="bg-[#1c2d24]/90 rounded-2xl px-6 py-4 text-center shadow-inner border border-white/15">
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-6 py-4 text-center shadow-inner border border-white/15">
                 <div class="text-2xl font-bold leading-tight">{{ players|length }}</div>
                 <div class="text-xs text-emerald-200 mt-0.5">Members</div>
             </div>
-            <div class="bg-[#1c2d24]/90 rounded-2xl px-6 py-4 text-center shadow-inner border border-white/15">
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-6 py-4 text-center shadow-inner border border-white/15">
                 <div class="text-2xl font-bold leading-tight">{{ total_games_played|default(0) }}</div>
                 <div class="text-xs text-emerald-200 mt-0.5">Games Played</div>
             </div>
@@ -44,15 +44,15 @@
 
         <!-- Quick Action Links with Arrows -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm font-semibold">
-            <a href="/gameday" class="flex items-center justify-between bg-[#1c2d24]/80 hover:bg-[#1c2d24] border border-white/15 px-4 py-3 rounded-lg transition group">
+            <a href="/gameday" class="flex items-center justify-between bg-[#1c2d24]/90 hover:bg-[#14532d] border border-white/15 px-4 py-3 rounded-lg transition group">
                 <span class="leading-snug">View Year<br>Planner</span>
                 <span class="text-2xl leading-none transform group-hover:translate-x-1 transition">&rarr;</span>
             </a>
-            <a href="/courses" class="flex items-center justify-between bg-[#1c2d24]/80 hover:bg-[#1c2d24] border border-white/15 px-4 py-3 rounded-lg transition group">
+            <a href="/courses" class="flex items-center justify-between bg-[#1c2d24]/90 hover:bg-[#14532d] border border-white/15 px-4 py-3 rounded-lg transition group">
                 <span class="leading-snug">View BIG<br>Constitution</span>
                 <span class="text-2xl leading-none transform group-hover:translate-x-1 transition">&rarr;</span>
             </a>
-            <a href="/audit" class="flex items-center justify-between bg-[#1c2d24]/80 hover:bg-[#1c2d24] border border-white/15 px-4 py-3 rounded-lg transition group">
+            <a href="/audit" class="flex items-center justify-between bg-[#1c2d24]/90 hover:bg-[#14532d] border border-white/15 px-4 py-3 rounded-lg transition group">
                 <span class="leading-snug">Raise a Concern</span>
                 <span class="text-2xl leading-none transform group-hover:translate-x-1 transition">&rarr;</span>
             </a>
@@ -62,147 +62,149 @@
 
 <!-- Lower Content Grid: Short Leaderboard (Left) + Upcoming Events & Team Purse (Right) -->
 <section id="leaderboard-section" class="max-w-6xl mx-auto px-8 py-8">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
 
         <!-- 2. Short Leaderboard Card (Podium + Top 5 Standings) -->
-        <div class="lg:col-span-7 bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
-                <div class="flex items-center gap-2.5 font-bold text-base tracking-wide">
-                    <span>🏆</span>
-                    <span>2026 Club Leaderboard</span>
-                </div>
-                <a href="/#full-leaderboard" class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition">
-                    View Full Leaderboard &rarr;
-                </a>
-            </div>
-
-            <div class="p-6">
-                {% if players %}
-                <!-- Top 3 Podium Cards -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end mb-6">
-                    <!-- 2nd Place -->
-                    {% set p2 = players[1] if players|length > 1 else none %}
-                    <div class="bg-slate-100 border border-slate-200 rounded-xl p-4 text-center order-2 sm:order-1">
-                        {% if p2 %}
-                        <div class="w-12 h-12 mx-auto rounded-full bg-[#1c2d24] text-emerald-200 font-bold flex items-center justify-center text-sm mb-2">
-                            {{ p2.name[:1]|upper }}
-                        </div>
-                        <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-300 text-slate-800 mb-1">2nd</span>
-                        <div class="font-bold text-slate-900 text-sm truncate">
-                            <a href="/players/{{ p2.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ p2.name }}</a>
-                        </div>
-                        <div class="text-lg font-extrabold text-slate-900 mt-1">{{ p2.points }} pts</div>
-                        <div class="text-xs text-slate-500">HCP {{ p2.handicap_index }}</div>
-                        {% else %}
-                        <div class="text-xs text-slate-400 py-8">2nd Place Open</div>
-                        {% endif %}
+        <div class="lg:col-span-7 bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col justify-between">
+            <div>
+                <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-2.5 font-bold text-base tracking-wide">
+                        <span>🏆</span>
+                        <span>2026 Club Leaderboard</span>
                     </div>
-
-                    <!-- 1st Place -->
-                    {% set p1 = players[0] %}
-                    <div class="bg-emerald-50/80 border-2 border-[#0e5a2c]/40 rounded-xl p-5 text-center shadow-sm order-1 sm:order-2">
-                        <div class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">👑 Leader</div>
-                        <div class="w-14 h-14 mx-auto rounded-full bg-[#0e5a2c] text-white font-bold flex items-center justify-center text-base ring-2 ring-amber-400 mb-2">
-                            {{ p1.name[:1]|upper }}
-                        </div>
-                        <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 mb-1">1st</span>
-                        <div class="font-extrabold text-slate-900 text-base truncate">
-                            <a href="/players/{{ p1.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ p1.name }}</a>
-                        </div>
-                        <div class="text-xl font-black text-[#0e5a2c] mt-1">{{ p1.points }} pts</div>
-                        <div class="text-xs font-semibold text-slate-600">HCP {{ p1.handicap_index }}</div>
-                    </div>
-
-                    <!-- 3rd Place -->
-                    {% set p3 = players[2] if players|length > 2 else none %}
-                    <div class="bg-amber-50/50 border border-amber-200/80 rounded-xl p-4 text-center order-3">
-                        {% if p3 %}
-                        <div class="w-12 h-12 mx-auto rounded-full bg-[#1c2d24] text-emerald-200 font-bold flex items-center justify-center text-sm mb-2">
-                            {{ p3.name[:1]|upper }}
-                        </div>
-                        <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-700 text-white mb-1">3rd</span>
-                        <div class="font-bold text-slate-900 text-sm truncate">
-                            <a href="/players/{{ p3.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ p3.name }}</a>
-                        </div>
-                        <div class="text-lg font-extrabold text-slate-900 mt-1">{{ p3.points }} pts</div>
-                        <div class="text-xs text-slate-500">HCP {{ p3.handicap_index }}</div>
-                        {% else %}
-                        <div class="text-xs text-slate-400 py-8">3rd Place Open</div>
-                        {% endif %}
-                    </div>
+                    <a href="/#leaderboard-section" class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition">
+                        View Full Leaderboard &rarr;
+                    </a>
                 </div>
 
-                <!-- Compact Top 5 Standings Table -->
-                <div class="overflow-x-auto border-t border-slate-100 pt-3">
-                    <table class="w-full text-left border-collapse text-sm">
-                        <thead>
-                            <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                                <th class="py-2.5 px-2 text-center">#</th>
-                                <th class="py-2.5 px-3">Player</th>
-                                <th class="py-2.5 px-2 text-center">Points</th>
-                                <th class="py-2.5 px-2 text-center">HCP</th>
-                                <th class="py-2.5 px-2 text-center">Games</th>
-                                <th class="py-2.5 px-2 text-right">Trend</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            {% for player in players[:5] %}
-                            <tr class="hover:bg-emerald-50/40 transition">
-                                <td class="py-2.5 px-2 text-center font-bold">
-                                    {% if loop.index == 1 %}
-                                    <span class="inline-flex w-6 h-6 rounded-full bg-amber-400 text-slate-900 text-xs items-center justify-center">1</span>
-                                    {% elif loop.index == 2 %}
-                                    <span class="inline-flex w-6 h-6 rounded-full bg-slate-300 text-slate-800 text-xs items-center justify-center">2</span>
-                                    {% elif loop.index == 3 %}
-                                    <span class="inline-flex w-6 h-6 rounded-full bg-amber-700 text-white text-xs items-center justify-center">3</span>
-                                    {% else %}
-                                    <span class="text-slate-600">{{ loop.index }}</span>
-                                    {% endif %}
-                                </td>
-                                <td class="py-2.5 px-3 font-semibold text-slate-900">
-                                    <a href="/players/{{ player.id }}" class="hover:text-[#0e5a2c] hover:underline">
-                                        {{ player.name }}
-                                    </a>
-                                </td>
-                                <td class="py-2.5 px-2 text-center font-bold text-slate-900">{{ player.points }}</td>
-                                <td class="py-2.5 px-2 text-center font-semibold text-[#0e5a2c]">{{ player.handicap_index }}</td>
-                                <td class="py-2.5 px-2 text-center text-slate-700">{{ player.total_rounds }}</td>
-                                <td class="py-2.5 px-2 text-right text-xs font-semibold text-emerald-700">
-                                    {{ player.trend|default('— 0') }}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="text-center text-slate-400 py-8 text-sm">No players registered yet.</p>
-                {% endif %}
+                <div class="p-6">
+                    {% if players %}
+                    <!-- Top 3 Podium Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end mb-6">
+                        <!-- 2nd Place -->
+                        {% set p2 = players[1] if players|length > 1 else none %}
+                        <div class="bg-slate-100 border border-slate-200 rounded-xl p-4 text-center order-2 sm:order-1">
+                            {% if p2 %}
+                            <div class="w-12 h-12 mx-auto rounded-full bg-[#1c2d24] text-emerald-200 font-bold flex items-center justify-center text-sm mb-2">
+                                {{ p2.name[:1]|upper }}
+                            </div>
+                            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-300 text-slate-800 mb-1">2nd</span>
+                            <div class="font-bold text-slate-900 text-sm truncate">
+                                <a href="/players/{{ p2.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ p2.name }}</a>
+                            </div>
+                            <div class="text-lg font-extrabold text-slate-900 mt-1">{{ p2.points }} pts</div>
+                            <div class="text-xs text-slate-500">HCP {{ p2.handicap_index }}</div>
+                            {% else %}
+                            <div class="text-xs text-slate-400 py-8">2nd Place Open</div>
+                            {% endif %}
+                        </div>
 
-                <!-- Quick Add Player Form -->
-                <form action="/players/add" method="POST" class="mt-5 pt-4 border-t border-slate-200 flex flex-col sm:flex-row gap-3">
-                    <input
-                        type="text"
-                        name="name"
-                        placeholder="Add new player full name..."
-                        required
-                        class="flex-grow bg-slate-50 border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
-                    >
-                    <button
-                        type="submit"
-                        class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-5 py-2 rounded-lg text-sm transition cursor-pointer"
-                    >
-                        Add Player
-                    </button>
-                </form>
+                        <!-- 1st Place -->
+                        {% set p1 = players[0] %}
+                        <div class="bg-emerald-50/80 border-2 border-[#0e5a2c]/40 rounded-xl p-5 text-center shadow-sm order-1 sm:order-2">
+                            <div class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">👑 Leader</div>
+                            <div class="w-14 h-14 mx-auto rounded-full bg-[#0e5a2c] text-white font-bold flex items-center justify-center text-base ring-2 ring-amber-400 mb-2">
+                                {{ p1.name[:1]|upper }}
+                            </div>
+                            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 mb-1">1st</span>
+                            <div class="font-extrabold text-slate-900 text-base truncate">
+                                <a href="/players/{{ p1.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ p1.name }}</a>
+                            </div>
+                            <div class="text-xl font-black text-[#0e5a2c] mt-1">{{ p1.points }} pts</div>
+                            <div class="text-xs font-semibold text-slate-600">HCP {{ p1.handicap_index }}</div>
+                        </div>
+
+                        <!-- 3rd Place -->
+                        {% set p3 = players[2] if players|length > 2 else none %}
+                        <div class="bg-amber-50/50 border border-amber-200/80 rounded-xl p-4 text-center order-3">
+                            {% if p3 %}
+                            <div class="w-12 h-12 mx-auto rounded-full bg-[#1c2d24] text-emerald-200 font-bold flex items-center justify-center text-sm mb-2">
+                                {{ p3.name[:1]|upper }}
+                            </div>
+                            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-700 text-white mb-1">3rd</span>
+                            <div class="font-bold text-slate-900 text-sm truncate">
+                                <a href="/players/{{ p3.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ p3.name }}</a>
+                            </div>
+                            <div class="text-lg font-extrabold text-slate-900 mt-1">{{ p3.points }} pts</div>
+                            <div class="text-xs text-slate-500">HCP {{ p3.handicap_index }}</div>
+                            {% else %}
+                            <div class="text-xs text-slate-400 py-8">3rd Place Open</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Compact Top 5 Standings Table -->
+                    <div class="overflow-x-auto border-t border-slate-100 pt-3">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                    <th class="py-2.5 px-2 text-center">#</th>
+                                    <th class="py-2.5 px-3">Player</th>
+                                    <th class="py-2.5 px-2 text-center">Points</th>
+                                    <th class="py-2.5 px-2 text-center">HCP</th>
+                                    <th class="py-2.5 px-2 text-center">Games</th>
+                                    <th class="py-2.5 px-2 text-right">Trend</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for player in players[:5] %}
+                                <tr class="hover:bg-emerald-50/40 transition">
+                                    <td class="py-2.5 px-2 text-center font-bold">
+                                        {% if loop.index == 1 %}
+                                        <span class="inline-flex w-6 h-6 rounded-full bg-amber-400 text-slate-900 text-xs items-center justify-center">1</span>
+                                        {% elif loop.index == 2 %}
+                                        <span class="inline-flex w-6 h-6 rounded-full bg-slate-300 text-slate-800 text-xs items-center justify-center">2</span>
+                                        {% elif loop.index == 3 %}
+                                        <span class="inline-flex w-6 h-6 rounded-full bg-amber-700 text-white text-xs items-center justify-center">3</span>
+                                        {% else %}
+                                        <span class="text-slate-600">{{ loop.index }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900">
+                                        <a href="/players/{{ player.id }}" class="hover:text-[#0e5a2c] hover:underline">
+                                            {{ player.name }}
+                                        </a>
+                                    </td>
+                                    <td class="py-2.5 px-2 text-center font-bold text-slate-900">{{ player.points }}</td>
+                                    <td class="py-2.5 px-2 text-center font-semibold text-[#0e5a2c]">{{ player.handicap_index }}</td>
+                                    <td class="py-2.5 px-2 text-center text-slate-700">{{ player.total_rounds }}</td>
+                                    <td class="py-2.5 px-2 text-right text-xs font-semibold text-emerald-700">
+                                        {{ player.trend|default('— 0') }}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-center text-slate-400 py-8 text-sm">No players registered yet.</p>
+                    {% endif %}
+
+                    <!-- Quick Add Player Form -->
+                    <form action="/players/add" method="POST" class="mt-5 pt-4 border-t border-slate-200 flex flex-col sm:flex-row gap-3">
+                        <input
+                            type="text"
+                            name="name"
+                            placeholder="Add new player full name..."
+                            required
+                            class="flex-grow bg-slate-50 border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                        <button
+                            type="submit"
+                            class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-5 py-2 rounded-lg text-sm transition cursor-pointer"
+                        >
+                            Add Player
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
 
-        <!-- Right Column: 3. Upcoming Events & 4. Team Purse -->
-        <div class="lg:col-span-5 space-y-7">
+        <!-- Right Column: 3. Upcoming Events & 4. Team Purse (Aligned to Bottom Edge) -->
+        <div class="lg:col-span-5 flex flex-col justify-between gap-7">
 
             <!-- 3. Upcoming Events Card -->
-            <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex-grow flex flex-col">
                 <div class="bg-[#14532d] text-white px-5 py-3.5 flex items-center justify-between">
                     <div class="flex items-center gap-2 font-bold text-base">
                         <span>📅</span>
@@ -213,9 +215,9 @@
                     </a>
                 </div>
 
-                <div class="divide-y divide-slate-100">
+                <div class="divide-y divide-slate-100 flex-grow flex flex-col justify-between">
                     {% if upcoming_events %}
-                        {% for ev in upcoming_events[:2] %}
+                        {% for ev in upcoming_events[:3] %}
                         <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
                             <div class="flex items-center gap-3.5 min-w-0">
                                 <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
@@ -272,6 +274,24 @@
                                 RSVP
                             </a>
                         </div>
+
+                        <!-- Event 3 -->
+                        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">JAN</span>
+                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-0.5">10</span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm truncate">New Year Fourball Alliance</div>
+                                    <div class="text-xs text-slate-500 truncate mt-0.5">Sat &bull; 07:45 AM | Waterkloof Golf Club</div>
+                                    <div class="text-xs text-slate-700 font-medium mt-1">👥 20 members registered</div>
+                                </div>
+                            </div>
+                            <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shrink-0 transition">
+                                RSVP
+                            </a>
+                        </div>
                     {% endif %}
                 </div>
             </div>
@@ -313,45 +333,6 @@
                 </div>
             </div>
 
-        </div>
-    </div>
-</section>
-
-<!-- Full Leaderboard Anchor Target -->
-<section id="full-leaderboard" class="max-w-6xl mx-auto px-8 pb-10">
-    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <div>
-                <h2 class="text-base font-bold text-slate-900">Complete Club Standings</h2>
-                <p class="text-xs text-slate-500">Full roster ranked by accumulated points</p>
-            </div>
-            <span class="text-xs font-semibold text-[#0e5a2c]">{{ players|length }} Members</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-sm">
-                <thead>
-                    <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                        <th class="py-3 px-4 text-center">#</th>
-                        <th class="py-3 px-4">Player Full Name</th>
-                        <th class="py-3 px-4 text-center">Games Played</th>
-                        <th class="py-3 px-4 text-center">Current Handicap</th>
-                        <th class="py-3 px-4 text-center">Points Accumulated</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    {% for player in players %}
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="py-3 px-4 text-center font-semibold text-slate-500">{{ loop.index }}</td>
-                        <td class="py-3 px-4 font-semibold text-slate-900">
-                            <a href="/players/{{ player.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ player.name }}</a>
-                        </td>
-                        <td class="py-3 px-4 text-center text-slate-700">{{ player.total_rounds }}</td>
-                        <td class="py-3 px-4 text-center font-bold text-[#0e5a2c]">{{ player.handicap_index }}</td>
-                        <td class="py-3 px-4 text-center font-bold text-slate-900">{{ player.points }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
         </div>
     </div>
 </section>
