@@ -1,3 +1,4 @@
+from urllib.parse import quote, unquote
 from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -20,15 +21,71 @@ from handicap import (
     get_lowest_differential_count
 )
 
-app = FastAPI(title="Golf Handicap Manager")
+app = FastAPI(title="Brethren In Golf (BIG)")
 templates = Jinja2Templates(directory="templates")
+
+
+def get_current_user(request: Request) -> str | None:
+    raw = request.cookies.get("big_user")
+    return unquote(raw) if raw else None
+
 
 @app.on_event("startup")
 def startup_event():
     init_db()
 
+
+# --- LOGIN / LOGOUT ROUTES ---
+
+@app.get("/login")
+def login_page(request: Request):
+    conn = get_db_connection()
+    players = conn.execute("SELECT id, name FROM players ORDER BY name").fetchall()
+    conn.close()
+    return templates.TemplateResponse("login.html", {"request": request, "players": players})
+
+
+@app.post("/login")
+def login_submit(full_name: str = Form(...)):
+    clean_name = full_name.strip()
+    if not clean_name:
+        return RedirectResponse(url="/login", status_code=303)
+
+    conn = get_db_connection()
+    existing = conn.execute(
+        "SELECT id FROM players WHERE LOWER(name) = LOWER(?)", (clean_name,)
+    ).fetchone()
+    if not existing:
+        conn.execute("INSERT INTO players (name) VALUES (?)", (clean_name,))
+        conn.commit()
+    conn.close()
+
+    response = RedirectResponse(url="/", status_code=303)
+    response.set_cookie(
+        key="big_user",
+        value=quote(clean_name),
+        max_age=60 * 60 * 24 * 30,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+@app.get("/logout")
+def logout():
+    response = RedirectResponse(url="/login", status_code=303)
+    response.delete_cookie("big_user")
+    return response
+
+
+# --- DASHBOARD / LEADERBOARD ---
+
 @app.get("/")
 def dashboard(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     conn = get_db_connection()
     players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
     player_data = []
@@ -48,11 +105,9 @@ def dashboard(request: Request):
         diffs = [r["score_differential"] for r in rounds]
         h_index = calculate_handicap_index(diffs)
 
-        # Example points logic: replace this with your actual points rule!
-        # Here, each round played awards base points + bonus if net/adjusted score beats par
         accumulated_points = 0
         for r in rounds:
-            accumulated_points += 2  # 2 pts per round played (example)
+            accumulated_points += 2
             if r["par"] and r["adjusted_gross_score"] < r["par"]:
                 accumulated_points += (r["par"] - r["adjusted_gross_score"])
 
@@ -65,14 +120,14 @@ def dashboard(request: Request):
             "points": accumulated_points,
         })
 
-    # Sort leaderboard: highest points first, then lowest handicap index
     player_data.sort(key=lambda x: (-x["points"], x["h_index_sort"], x["name"]))
     conn.close()
 
     return templates.TemplateResponse(
         "index.html",
-        {"request": request, "players": player_data},
+        {"request": request, "players": player_data, "current_user": current_user},
     )
+
 
 @app.post("/players/add")
 def add_player(name: str = Form(...)):
@@ -82,8 +137,13 @@ def add_player(name: str = Form(...)):
     conn.close()
     return RedirectResponse(url="/", status_code=303)
 
+
 @app.get("/courses")
 def list_courses(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     conn = get_db_connection()
     courses = conn.execute("SELECT * FROM courses ORDER BY course_name").fetchall()
     course_list = []
@@ -91,11 +151,21 @@ def list_courses(request: Request):
         tees = conn.execute("SELECT * FROM tees WHERE course_id = ?", (c["id"],)).fetchall()
         course_list.append({"course": c, "tees": tees})
     conn.close()
-    return templates.TemplateResponse("courses.html", {"request": request, "courses": course_list})
+    return templates.TemplateResponse(
+        "courses.html",
+        {"request": request, "courses": course_list, "current_user": current_user},
+    )
+
 
 @app.get("/courses/add")
 def add_course_form(request: Request):
-    return templates.TemplateResponse("add_course.html", {"request": request})
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+    return templates.TemplateResponse(
+        "add_course.html", {"request": request, "current_user": current_user}
+    )
+
 
 @app.post("/courses/add")
 async def add_course_submit(request: Request):
@@ -126,8 +196,13 @@ async def add_course_submit(request: Request):
     conn.close()
     return RedirectResponse(url="/courses", status_code=303)
 
+
 @app.get("/rounds/add")
 def round_entry_form(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     conn = get_db_connection()
     players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
     tees = conn.execute("""
@@ -136,7 +211,11 @@ def round_entry_form(request: Request):
         ORDER BY courses.course_name, tees.tee_name
     """).fetchall()
     conn.close()
-    return templates.TemplateResponse("round_entry.html", {"request": request, "players": players, "tees": tees})
+    return templates.TemplateResponse(
+        "round_entry.html",
+        {"request": request, "players": players, "tees": tees, "current_user": current_user},
+    )
+
 
 @app.get("/tees/{tee_id}/holes")
 def get_tee_holes(tee_id: int):
@@ -144,6 +223,7 @@ def get_tee_holes(tee_id: int):
     holes = conn.execute("SELECT * FROM holes WHERE tee_id = ? ORDER BY hole_number", (tee_id,)).fetchall()
     conn.close()
     return [dict(h) for h in holes]
+
 
 @app.post("/rounds/add")
 async def round_entry_submit(request: Request):
@@ -230,6 +310,7 @@ async def round_entry_submit(request: Request):
         conn.close()
         return RedirectResponse(url=f"/players/{player_id}", status_code=303)
 
+
 @app.post("/players/{player_id}/batch-rounds")
 async def batch_add_player_rounds(player_id: int, request: Request):
     form_data = await request.form()
@@ -257,8 +338,13 @@ async def batch_add_player_rounds(player_id: int, request: Request):
     conn.close()
     return RedirectResponse(url=f"/players/{player_id}", status_code=303)
 
+
 @app.get("/players/{player_id}")
 def player_detail(request: Request, player_id: int):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     conn = get_db_connection()
     player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
     if not player:
@@ -306,11 +392,17 @@ def player_detail(request: Request, player_id: int):
         "handicap_index": h_index if h_index is not None else "Unassigned",
         "total_rounds": len(rounds),
         "lowest_count": lowest_count,
-        "unplayed_games": unplayed_games
+        "unplayed_games": unplayed_games,
+        "current_user": current_user,
     })
+
 
 @app.get("/gameday")
 def gameday(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     selected_tee_id = request.query_params.get("tee_id")
     raw_allowance = request.query_params.get("allowance", "100")
     try:
@@ -354,28 +446,34 @@ def gameday(request: Request):
         "selected_tee_id": selected_tee_id,
         "selected_tee": selected_tee,
         "player_handicaps": player_handicaps,
-        "allowance": int(allowance)
+        "allowance": int(allowance),
+        "current_user": current_user,
     })
+
 
 @app.post("/round/delete/{round_id}")
 def handle_delete_round(round_id: int):
     delete_round(round_id)
     return RedirectResponse(url="/", status_code=303)
 
+
 @app.post("/player/edit/{player_id}")
 def handle_edit_player(player_id: int, name: str = Form(...)):
     update_player_name(player_id, name)
     return RedirectResponse(url="/", status_code=303)
+
 
 @app.post("/player/delete/{player_id}")
 def handle_delete_player(player_id: int):
     delete_player(player_id)
     return RedirectResponse(url="/", status_code=303)
 
+
 @app.get("/api/get-course-by-date")
 def api_get_course_by_date(date_played: str):
     tee_id = get_course_for_date(date_played)
     return {"tee_id": tee_id}
+
 
 @app.post("/round/edit/{round_id}")
 async def handle_edit_round(round_id: int, request: Request):
@@ -403,26 +501,36 @@ async def handle_edit_round(round_id: int, request: Request):
 
 @app.get("/audit")
 def audit_dashboard(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     conn = get_db_connection()
     players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
     conn.close()
-    return templates.TemplateResponse("audit_select.html", {"request": request, "players": players})
+    return templates.TemplateResponse(
+        "audit_select.html",
+        {"request": request, "players": players, "current_user": current_user},
+    )
+
 
 @app.get("/audit/{player_id}")
 def audit_player(request: Request, player_id: int):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
     conn = get_db_connection()
     player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
     if not player:
         raise HTTPException(status_code=404, detail="Player not found")
 
-    # Get local rounds
     local_rounds = conn.execute("""
         SELECT date_played, score_differential, gross_score
         FROM rounds WHERE player_id = ?
         ORDER BY date_played DESC
     """, (player_id,)).fetchall()
 
-    # Get external rounds ledger
     ext_rounds = conn.execute("""
         SELECT id, date_played, course_name, gross_score, course_rating, slope_rating, score_differential
         FROM external_rounds WHERE player_id = ?
@@ -434,7 +542,6 @@ def audit_player(request: Request, player_id: int):
 
     hna_handicap = player["hna_handicap"]
 
-    # If HNA Handicap is explicitly given, it takes precedence for calculation metrics
     if hna_handicap is not None:
         reimagined_hi = hna_handicap
         variance_pct = 0.0
@@ -460,7 +567,6 @@ def audit_player(request: Request, player_id: int):
         reimagined_hi = calculate_handicap_index(recent_20)
         ext_count_display = len(ext_rounds)
 
-    # Calculate Re-imagined Playing Handicap for Gameday projection
     selected_tee_id = request.query_params.get("tee_id")
     playing_handicap = None
     selected_tee = None
@@ -494,8 +600,10 @@ def audit_player(request: Request, player_id: int):
         "courses": courses,
         "selected_tee_id": selected_tee_id,
         "playing_handicap": playing_handicap,
-        "selected_tee": selected_tee
+        "selected_tee": selected_tee,
+        "current_user": current_user,
     })
+
 
 @app.post("/audit/{player_id}/hna")
 async def update_hna_handicap(player_id: int, request: Request):
@@ -507,6 +615,7 @@ async def update_hna_handicap(player_id: int, request: Request):
     conn.commit()
     conn.close()
     return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
+
 
 @app.post("/audit/{player_id}/add")
 async def add_audit_score(player_id: int, request: Request):
@@ -525,6 +634,7 @@ async def add_audit_score(player_id: int, request: Request):
     conn.commit()
     conn.close()
     return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
+
 
 @app.post("/audit/delete/{ext_round_id}")
 def handle_delete_ext_round(ext_round_id: int, request: Request):

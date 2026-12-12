@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log In | Brethren In Golf (BIG)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .golf-bg {
+            background-image:
+                linear-gradient(to right, rgba(16, 32, 24, 0.72), rgba(16, 32, 24, 0.25), rgba(16, 32, 24, 0.15)),
+                url("https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?auto=format&fit=crop&w=1920&q=80");
+            background-size: cover;
+            background-position: center;
+        }
+    </style>
+</head>
+<body class="golf-bg min-h-screen flex text-white antialiased">
+
+    <!-- Left Dark Panel matching the reference layout -->
+    <aside class="w-full max-w-md min-h-screen bg-[#1c2d24]/95 backdrop-blur-sm flex flex-col justify-between px-10 py-12 shadow-2xl">
+        <div>
+            <div class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-400 mb-3">
+                BIG Clubhouse
+            </div>
+
+            <h1 class="text-4xl font-bold tracking-tight text-white">
+                Brethren In Golf (BIG)
+            </h1>
+
+            <p class="text-slate-200 text-base mt-2">
+                Where friends and fairways meet
+            </p>
+
+            <form action="/login" method="POST" class="mt-10 space-y-5">
+                <div>
+                    <label for="full_name" class="sr-only">Full Name</label>
+                    <input
+                        type="text"
+                        id="full_name"
+                        name="full_name"
+                        list="player-roster"
+                        placeholder="Full Name"
+                        required
+                        autofocus
+                        autocomplete="off"
+                        class="w-full bg-white text-slate-900 placeholder-slate-500 rounded-sm px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                    <datalist id="player-roster">
+                        {% for player in players %}
+                        <option value="{{ player.name }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+
+                <button
+                    type="submit"
+                    class="w-full bg-[#14532d] hover:bg-[#166534] active:bg-[#0f3f22] text-white font-semibold py-3 px-4 rounded-sm text-sm transition cursor-pointer"
+                >
+                    Log In
+                </button>
+            </form>
+
+            {% if players %}
+            <div class="mt-8 pt-6 border-t border-white/10">
+                <p class="text-xs uppercase tracking-wider text-slate-300 mb-3">
+                    Quick Select Player
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    {% for player in players[:6] %}
+                    <button
+                        type="button"
+                        onclick="selectPlayer('{{ player.name|e }}')"
+                        class="text-xs bg-white/10 hover:bg-white/20 text-slate-100 px-2.5 py-1 rounded-sm transition cursor-pointer"
+                    >
+                        {{ player.name }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="text-xs text-slate-300/80 pt-8">
+            Brethren In Golf &bull; No password required
+        </div>
+    </aside>
+
+    <script>
+        function selectPlayer(name) {
+            const input = document.getElementById("full_name");
+            input.value = name;
+            input.focus();
+        }
+    </script>
+</body>
+</html>
