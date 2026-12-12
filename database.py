@@ -89,6 +89,20 @@ def init_db():
         FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
     )
     ''')
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS game_points (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_date TEXT NOT NULL,
+        tee_id INTEGER,
+        player_id INTEGER NOT NULL,
+        finish_position INTEGER,
+        points_earned INTEGER NOT NULL DEFAULT 0,
+        attended INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(game_date, player_id),
+        FOREIGN KEY (tee_id) REFERENCES tees (id) ON DELETE SET NULL,
+        FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
+    )
+    ''')
     conn.commit()
     conn.close()
 
