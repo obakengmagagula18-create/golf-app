@@ -5,41 +5,74 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Brethren In Golf (BIG)</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .golf-backdrop {
+            background-image:
+                linear-gradient(to bottom right, rgba(248, 250, 252, 0.94), rgba(241, 245, 249, 0.96)),
+                url("https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?auto=format&fit=crop&w=1920&q=80");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+    </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-    <nav class="bg-emerald-800 text-white shadow-md">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
-            <a href="/" class="text-xl font-bold tracking-wide flex items-center space-x-2">
-                <span>⛳ Brethren In Golf (BIG)</span>
-            </a>
+<body class="golf-backdrop text-slate-900 min-h-screen antialiased">
 
-            <div class="flex flex-wrap items-center gap-6 text-sm font-medium">
-                <a href="/" class="hover:text-emerald-200 transition">Leaderboard</a>
-                <a href="/audit" class="hover:text-emerald-200 transition">Auditor</a>
-                <a href="/courses" class="hover:text-emerald-200 transition">Courses</a>
-                <a href="/rounds/add" class="hover:text-emerald-200 transition">Enter Round</a>
-                <a href="/gameday" class="hover:text-emerald-200 transition">Game Day</a>
-
-                {% if current_user %}
-                <div class="flex items-center gap-3 pl-4 border-l border-emerald-700">
-                    <span class="text-xs text-emerald-100 bg-emerald-900/60 px-3 py-1 rounded-full">
-                        👤 {{ current_user }}
-                    </span>
-                    <a href="/logout" class="text-xs text-emerald-200 hover:text-white underline">
-                        Switch Golfer
-                    </a>
-                </div>
-                {% endif %}
+    <!-- Fixed Left Sidebar Navigation (Never Moves) -->
+    <aside class="fixed top-0 left-0 z-30 w-60 h-screen bg-[#1c2d24] text-white flex flex-col justify-between shadow-xl select-none">
+        <div>
+            <div class="px-6 py-5 border-b border-white/10">
+                <a href="/" class="block text-sm font-bold tracking-wider uppercase text-emerald-400">
+                    Brethren In Golf
+                </a>
+                <p class="text-[11px] text-slate-300 mt-0.5">Where friends and fairways meet</p>
             </div>
+
+            <nav class="mt-6 flex flex-col space-y-1 px-3 text-sm font-medium">
+                <a href="/" class="px-4 py-2.5 rounded-md hover:bg-white/10 transition {% if request.url.path == '/' %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
+                    Dashboard
+                </a>
+                <a href="/#leaderboard-section" class="px-4 py-2.5 rounded-md hover:bg-white/10 transition">
+                    Leaderboard
+                </a>
+                <a href="/gameday" class="px-4 py-2.5 rounded-md hover:bg-white/10 transition {% if request.url.path.startswith('/gameday') %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
+                    Calendar
+                </a>
+                <a href="/rounds/add" class="px-4 py-2.5 rounded-md hover:bg-white/10 transition {% if request.url.path.startswith('/rounds') %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
+                    Membership
+                </a>
+                <a href="/courses" class="px-4 py-2.5 rounded-md hover:bg-white/10 transition {% if request.url.path.startswith('/courses') %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
+                    Finances
+                </a>
+                <a href="/audit" class="px-4 py-2.5 rounded-md hover:bg-white/10 transition {% if request.url.path.startswith('/audit') %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
+                    Handicap
+                </a>
+            </nav>
         </div>
-    </nav>
 
-    <main class="max-w-7xl mx-auto px-4 py-8 flex-grow w-full">
-        {% block content %}{% endblock %}
-    </main>
+        <div class="p-4 border-t border-white/10 space-y-3">
+            {% if current_user %}
+            <div class="text-xs text-slate-300 truncate px-2">
+                Signed in: <span class="text-white font-semibold">{{ current_user }}</span>
+            </div>
+            {% endif %}
+            <a href="/logout" class="block w-full text-center py-2.5 px-4 rounded-md text-sm font-semibold text-white hover:bg-white/10 transition">
+                Log Out
+            </a>
+        </div>
+    </aside>
 
-    <footer class="bg-slate-800 text-slate-400 py-4 text-center text-xs">
-        &copy; 2026 Brethren In Golf (BIG) • Where friends and fairways meet
-    </footer>
+    <!-- Main Content Area offset to the right of Fixed Sidebar -->
+    <div class="pl-60 min-h-screen flex flex-col">
+        <main class="flex-grow">
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="bg-[#1c2d24] text-slate-300 py-3 px-6 text-xs flex justify-between items-center">
+            <span>&copy; 2026 Brethren In Golf (BIG)</span>
+            <span>Where friends and fairways meet</span>
+        </footer>
+    </div>
+
 </body>
 </html>

@@ -121,13 +121,32 @@ def dashboard(request: Request):
         })
 
     player_data.sort(key=lambda x: (-x["points"], x["h_index_sort"], x["name"]))
+
+    total_games_played = conn.execute("SELECT COUNT(*) AS cnt FROM rounds").fetchone()["cnt"]
+    latest_game = conn.execute(
+        """
+        SELECT rounds.date_played, courses.course_name
+        FROM rounds
+        JOIN tees ON rounds.tee_id = tees.id
+        JOIN courses ON tees.course_id = courses.id
+        ORDER BY rounds.date_played DESC, rounds.id DESC
+        LIMIT 1
+        """
+    ).fetchone()
+
     conn.close()
 
     return templates.TemplateResponse(
         "index.html",
-        {"request": request, "players": player_data, "current_user": current_user},
+        {
+            "request": request,
+            "players": player_data,
+            "current_user": current_user,
+            "total_games_played": total_games_played,
+            "latest_game": latest_game,
+            "team_purse": 0,
+        },
     )
-
 
 @app.post("/players/add")
 def add_player(name: str = Form(...)):
