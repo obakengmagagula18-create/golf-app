@@ -756,41 +756,112 @@ def leaderboard_page(request: Request):
         },
     )
 
-
-@app.post("/leaderboard/record")
-async def record_game_leaderboard(request: Request):
+@app.get("/leaderboard")
+def leaderboard_page(request: Request):
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
 
-    form_data = await request.form()
-    game_date = (form_data.get("game_date") or "").strip()
-    tee_id_raw = form_data.get("tee_id")
-    tee_id = int(tee_id_raw) if tee_id_raw and tee_id_raw.strip() else None
-
-    if not game_date:
-        return RedirectResponse(url="/leaderboard", status_code=303)
+    edit_date = (request.query_params.get("edit_date") or "").strip()
+    edit_tee_raw = (request.query_params.get("tee_id") or "").strip()
+    edit_tee_id = int(edit_tee_raw) if edit_tee_raw.isdigit() else None
 
     conn = get_db_connection()
-    players = conn.execute("SELECT id FROM players").fetchall()
+    players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
+    tees = conn.execute("""
+        SELECT tees.id, courses.course_name, tees.tee_name
+        FROM tees JOIN courses ON tees.course_id = courses.id
+        ORDER BY courses.course_name, tees.tee_name
+    """).fetchall()
+
+    recorded_games = conn.execute("""
+        SELECT
+            gp.game_date,
+            gp.tee_id,
+            COALESCE(courses.course_name, 'Club Game') AS course_name,
+            COUNT(CASE WHEN gp.attended = 1 THEN 1 END) AS attendees,
+            MAX(gp.points_earned) AS top_points
+        FROM game_points gp
+        LEFT JOIN tees ON gp.tee_id = tees.id
+        LEFT JOIN courses ON tees.course_id = courses.id
+        GROUP BY gp.game_date, gp.tee_id
+        ORDER BY gp.game_date DESC
+    """).fetchall()
+
+    season_rows = []
+    total_games_count = len(recorded_games)
 
     for p in players:
-        pid = p["id"]
-        attended = form_data.get(f"attended_{pid}") == "on"
-        pos_raw = (form_data.get(f"pos_{pid}") or "").strip()
-        position = int(pos_raw) if (attended and pos_raw.isdigit() and int(pos_raw) > 0) else None
-        pts = points_for_position(position, attended=attended)
+        gp_rows = conn.execute("""
+            SELECT game_date, finish_position, points_earned, attended
+            FROM game_points
+            WHERE player_id = ?
+            ORDER BY game_date DESC
+        """, (p["id"],)).fetchall()
 
-        conn.execute("""
-            INSERT INTO game_points (game_date, tee_id, player_id, finish_position, points_earned, attended)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(game_date, player_id) DO UPDATE SET
-                tee_id = excluded.tee_id,
-                finish_position = excluded.finish_position,
-                points_earned = excluded.points_earned,
-                attended = excluded.attended
-        """, (game_date, tee_id, pid, position, pts, 1 if attended else 0))
+        total_points = sum(r["points_earned"] for r in gp_rows)
+        games_attended = sum(1 for r in gp_rows if r["attended"] == 1)
+        last_points = gp_rows[0]["points_earned"] if gp_rows else 0
 
-    conn.commit()
+        rounds = conn.execute(
+            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
+            (p["id"],),
+        ).fetchall()
+        diffs = [r["score_differential"] for r in rounds]
+        h_index = calculate_handicap_index(diffs)
+
+        season_rows.append({
+            "id": p["id"],
+            "name": p["name"],
+            "total_points": total_points,
+            "games_attended": games_attended,
+            "last_points": last_points,
+            "handicap_index": h_index if h_index is not None else "Unassigned",
+            "h_index_sort": h_index if h_index is not None else 999.0,
+        })
+
+    season_rows.sort(key=lambda x: (-x["total_points"], -x["games_attended"], x["h_index_sort"], x["name"]))
+
+    edit_entries = {}
+    detected_tee_id = edit_tee_id
+    if edit_date:
+        if detected_tee_id is not None:
+            existing_rows = conn.execute("""
+                SELECT player_id, finish_position, points_earned, attended, tee_id
+                FROM game_points
+                WHERE game_date = ? AND (tee_id = ? OR tee_id IS NULL)
+            """, (edit_date, detected_tee_id)).fetchall()
+        else:
+            existing_rows = conn.execute("""
+                SELECT player_id, finish_position, points_earned, attended, tee_id
+                FROM game_points
+                WHERE game_date = ?
+            """, (edit_date,)).fetchall()
+
+        for r in existing_rows:
+            edit_entries[r["player_id"]] = {
+                "attended": bool(r["attended"]),
+                "finish_position": r["finish_position"],
+                "points_earned": r["points_earned"],
+            }
+            if detected_tee_id is None and r["tee_id"] is not None:
+                detected_tee_id = r["tee_id"]
+
     conn.close()
-    return RedirectResponse(url="/leaderboard", status_code=303)
+
+    return templates.TemplateResponse(
+        "leaderboard.html",
+        {
+            "request": request,
+            "current_user": current_user,
+            "standings": season_rows,
+            "champion": season_rows[0] if season_rows else None,
+            "players": players,
+            "tees": tees,
+            "recorded_games": recorded_games,
+            "total_games_count": total_games_count,
+            "edit_date": edit_date,
+            "edit_tee_id": detected_tee_id,
+            "edit_entries": edit_entries,
+        },
+    )

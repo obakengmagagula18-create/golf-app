@@ -43,17 +43,148 @@
 
 <section class="max-w-6xl mx-auto px-8 py-8 space-y-8">
 
-    <!-- Season Leaderboard + Points Allocation Table -->
+    <!-- Collapsible Record / Edit Game Finishing Position Panel -->
+    <div id="position-panel" class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden {% if not edit_date %}hidden{% endif %}">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
+            <div class="font-bold text-base">
+                {% if edit_date %}
+                Editing Game Finishing Positions ({{ edit_date }})
+                {% else %}
+                Record Game Finishing Position
+                {% endif %}
+            </div>
+            <button
+                type="button"
+                onclick="closePositionPanel()"
+                class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+            >
+                Cancel
+            </button>
+        </div>
+
+        <form action="/leaderboard/record" method="POST" class="p-6 space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Game Date
+                    </label>
+                    <input
+                        type="date"
+                        name="game_date"
+                        id="game_date_input"
+                        value="{{ edit_date or '' }}"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Course / Tee (Optional)
+                    </label>
+                    <select
+                        name="tee_id"
+                        id="tee_id_select"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                        <option value="">-- Select Course --</option>
+                        {% for t in tees %}
+                        <option value="{{ t.id }}" {% if edit_tee_id and edit_tee_id == t.id %}selected{% endif %}>
+                            {{ t.course_name }} ({{ t.tee_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                            <th class="py-3 px-4">Player</th>
+                            <th class="py-3 px-4 text-center">Attended</th>
+                            <th class="py-3 px-4 text-center">Finish Position</th>
+                            <th class="py-3 px-4 text-right">Points Awarded</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for p in players %}
+                        {% set entry = edit_entries.get(p.id) if edit_entries else none %}
+                        {% set is_att = entry.attended if entry else true %}
+                        {% set pos_val = entry.finish_position if (entry and entry.finish_position) else '' %}
+                        {% set pts_val = entry.points_earned if entry else 0 %}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-3 px-4 font-semibold text-slate-900">{{ p.name }}</td>
+                            <td class="py-3 px-4 text-center">
+                                <input
+                                    type="checkbox"
+                                    name="attended_{{ p.id }}"
+                                    id="att_{{ p.id }}"
+                                    {% if is_att %}checked{% endif %}
+                                    onchange="recalcRow({{ p.id }})"
+                                    class="w-4 h-4 accent-[#14532d] cursor-pointer"
+                                >
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="100"
+                                    name="pos_{{ p.id }}"
+                                    id="pos_{{ p.id }}"
+                                    value="{{ pos_val }}"
+                                    {% if not is_att %}disabled{% endif %}
+                                    placeholder="e.g. 1"
+                                    oninput="recalcRow({{ p.id }})"
+                                    class="w-24 text-center border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                                >
+                            </td>
+                            <td class="py-3 px-4 text-right font-bold {% if not is_att %}text-red-600{% else %}text-[#0e5a2c]{% endif %}" id="pts_{{ p.id }}">
+                                {{ pts_val }} pts
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <button
+                    type="button"
+                    onclick="closePositionPanel()"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Save Game Points
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Season Leaderboard + Points Allocation & Recorded Games -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
 
         <!-- Season Standings Table -->
         <div class="lg:col-span-8 bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <div class="bg-[#14532d] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="font-bold text-base flex items-center gap-2">
                     <span>🏆</span>
                     <span>Season Points Standings</span>
                 </div>
-                <span class="text-xs text-emerald-200">{{ total_games_count }} Game Days Recorded</span>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-emerald-200">{{ total_games_count }} Game Days Recorded</span>
+                    <button
+                        type="button"
+                        onclick="openNewPositionPanel()"
+                        class="text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-900 px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                        Record Game Finishing Position
+                    </button>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -95,7 +226,7 @@
                         {% else %}
                         <tr>
                             <td colspan="6" class="py-8 px-4 text-center text-slate-400">
-                                No game-day points recorded yet. Use the Game Day Points Logger below to record a game.
+                                No game-day points recorded yet. Click "Record Game Finishing Position" above to record a game.
                             </td>
                         </tr>
                         {% endfor %}
@@ -104,7 +235,7 @@
             </div>
         </div>
 
-        <!-- Points Scale & Recorded Games -->
+        <!-- Points Scale & Recorded Games (with Edit option) -->
         <div class="lg:col-span-4 space-y-6">
             <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div class="bg-[#14532d] text-white px-5 py-3.5 font-bold text-sm">
@@ -136,13 +267,21 @@
                     Recorded Game Days
                 </div>
                 <div class="divide-y divide-slate-100 text-xs">
-                    {% for g in recorded_games[:5] %}
-                    <div class="px-5 py-3 flex items-center justify-between">
-                        <div>
+                    {% for g in recorded_games %}
+                    <div class="px-5 py-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
                             <div class="font-bold text-slate-900">{{ g.game_date }}</div>
-                            <div class="text-slate-500">{{ g.course_name }} &bull; {{ g.attendees }} attended</div>
+                            <div class="text-slate-500 truncate">{{ g.course_name }} &bull; {{ g.attendees }} attended</div>
                         </div>
-                        <span class="font-bold text-[#0e5a2c]">Top: {{ g.top_points }} pts</span>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="font-bold text-[#0e5a2c]">Top: {{ g.top_points }} pts</span>
+                            <a
+                                href="/leaderboard?edit_date={{ g.game_date }}{% if g.tee_id %}&tee_id={{ g.tee_id }}{% endif %}"
+                                class="text-blue-600 hover:text-blue-800 font-semibold underline"
+                            >
+                                Edit
+                            </a>
+                        </div>
                     </div>
                     {% else %}
                     <div class="px-5 py-4 text-slate-400">No games logged yet.</div>
@@ -152,101 +291,50 @@
         </div>
     </div>
 
-    <!-- Record / Update Finishing Positions for a Game -->
-    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
-            <div class="font-bold text-base">Record Game-Day Finishing Positions</div>
-            <span class="text-xs text-emerald-200">Points auto-calculated</span>
-        </div>
-
-        <form action="/leaderboard/record" method="POST" class="p-6 space-y-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        Game Date
-                    </label>
-                    <input
-                        type="date"
-                        name="game_date"
-                        required
-                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
-                    >
-                </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        Course / Tee (Optional)
-                    </label>
-                    <select
-                        name="tee_id"
-                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
-                    >
-                        <option value="">-- Select Course --</option>
-                        {% for t in tees %}
-                        <option value="{{ t.id }}">{{ t.course_name }} ({{ t.tee_name }})</option>
-                        {% endfor %}
-                    </select>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                <table class="w-full text-left border-collapse text-sm">
-                    <thead>
-                        <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                            <th class="py-3 px-4">Player</th>
-                            <th class="py-3 px-4 text-center">Attended</th>
-                            <th class="py-3 px-4 text-center">Finish Position</th>
-                            <th class="py-3 px-4 text-right">Points Awarded</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        {% for p in players %}
-                        <tr class="hover:bg-slate-50/70">
-                            <td class="py-3 px-4 font-semibold text-slate-900">{{ p.name }}</td>
-                            <td class="py-3 px-4 text-center">
-                                <input
-                                    type="checkbox"
-                                    name="attended_{{ p.id }}"
-                                    id="att_{{ p.id }}"
-                                    checked
-                                    onchange="recalcRow({{ p.id }})"
-                                    class="w-4 h-4 accent-[#14532d] cursor-pointer"
-                                >
-                            </td>
-                            <td class="py-3 px-4 text-center">
-                                <input
-                                    type="number"
-                                    min="1"
-                                    max="100"
-                                    name="pos_{{ p.id }}"
-                                    id="pos_{{ p.id }}"
-                                    placeholder="e.g. 1"
-                                    oninput="recalcRow({{ p.id }})"
-                                    class="w-24 text-center border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
-                                >
-                            </td>
-                            <td class="py-3 px-4 text-right font-bold text-[#0e5a2c]" id="pts_{{ p.id }}">
-                                0 pts
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="flex justify-end">
-                <button
-                    type="submit"
-                    class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition cursor-pointer"
-                >
-                    Save Game Points
-                </button>
-            </div>
-        </form>
-    </div>
-
 </section>
 
 <script>
+const PLAYER_IDS = [{% for p in players %}{{ p.id }}{% if not loop.last %}, {% endif %}{% endfor %}];
+
+function openNewPositionPanel() {
+    if (window.location.search.includes("edit_date=")) {
+        window.location.href = "/leaderboard#open-new";
+        return;
+    }
+    const panel = document.getElementById("position-panel");
+    const dateInput = document.getElementById("game_date_input");
+    const teeSelect = document.getElementById("tee_id_select");
+    if (dateInput) dateInput.value = "";
+    if (teeSelect) teeSelect.value = "";
+    PLAYER_IDS.forEach((pid) => {
+        const attEl = document.getElementById("att_" + pid);
+        const posEl = document.getElementById("pos_" + pid);
+        const ptsEl = document.getElementById("pts_" + pid);
+        if (attEl) attEl.checked = true;
+        if (posEl) {
+            posEl.disabled = false;
+            posEl.value = "";
+        }
+        if (ptsEl) {
+            ptsEl.textContent = "0 pts";
+            ptsEl.className = "py-3 px-4 text-right font-bold text-[#0e5a2c]";
+        }
+    });
+    if (panel) {
+        panel.classList.remove("hidden");
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+}
+
+function closePositionPanel() {
+    if (window.location.search.includes("edit_date=")) {
+        window.location.href = "/leaderboard";
+        return;
+    }
+    const panel = document.getElementById("position-panel");
+    if (panel) panel.classList.add("hidden");
+}
+
 function calcPoints(pos, attended) {
     if (!attended || !pos || pos < 1) return 0;
     const scale = {
@@ -263,14 +351,22 @@ function recalcRow(pid) {
     const attended = attEl ? attEl.checked : false;
     const pos = posEl && posEl.value ? parseInt(posEl.value, 10) : null;
     if (!attended) {
-        if (posEl) posEl.value = "";
+        if (posEl) {
+            posEl.value = "";
+            posEl.disabled = true;
+        }
         ptsEl.textContent = "0 pts";
         ptsEl.className = "py-3 px-4 text-right font-semibold text-red-600";
         return;
     }
+    if (posEl) posEl.disabled = false;
     const pts = calcPoints(pos, true);
     ptsEl.textContent = pts + " pts";
     ptsEl.className = "py-3 px-4 text-right font-bold text-[#0e5a2c]";
+}
+
+if (window.location.hash === "#open-new") {
+    openNewPositionPanel();
 }
 </script>
 {% endblock %}
