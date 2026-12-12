@@ -201,9 +201,9 @@
         <div class="lg:col-span-5 flex flex-col justify-between gap-7">
 
             <!-- 3. Upcoming Events Card -->
-            <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex-grow flex flex-col">
-                <div class="bg-[#14532d] text-white px-5 py-3.5 flex items-center justify-between">
-                    <div class="flex items-center gap-2 font-bold text-base">
+            <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5 font-bold text-base">
                         <span>📅</span>
                         <span>Upcoming Events</span>
                     </div>
@@ -212,19 +212,19 @@
                     </a>
                 </div>
 
-                <div class="divide-y divide-slate-100 flex-grow flex flex-col justify-between">
+                <div class="divide-y divide-slate-200/80">
                     {% if upcoming_events %}
                         {% for ev in upcoming_events[:3] %}
-                        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
-                            <div class="flex items-center gap-3.5 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
+                            <div class="flex items-start gap-4 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ ev.month }}</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-0.5">{{ ev.day }}</span>
+                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">{{ ev.day }}</span>
                                 </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm truncate">{{ ev.title }}</div>
-                                    <div class="text-xs text-slate-500 truncate mt-0.5">{{ ev.meta }}</div>
-                                    <div class="text-xs text-slate-700 font-medium mt-1">👥 {{ ev.registered }} members registered</div>
+                                <div class="space-y-1 min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm leading-snug">{{ ev.title }}</div>
+                                    <div class="text-xs text-slate-500 leading-relaxed">{{ ev.meta }}</div>
+                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 {{ ev.registered }} members registered</div>
                                 </div>
                             </div>
                             <a
@@ -237,16 +237,16 @@
                         {% endfor %}
                     {% else %}
                         <!-- Event 1 -->
-                        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
-                            <div class="flex items-center gap-3.5 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
+                            <div class="flex items-start gap-4 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">DEC</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-0.5">19</span>
+                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">19</span>
                                 </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm truncate">December Monthly Medal</div>
-                                    <div class="text-xs text-slate-500 truncate mt-0.5">Sat &bull; 08:00 AM | Reading Country Club</div>
-                                    <div class="text-xs text-slate-700 font-medium mt-1">👥 24 members registered</div>
+                                <div class="space-y-1 min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm leading-snug">December Monthly Medal</div>
+                                    <div class="text-xs text-slate-500 leading-relaxed">Sat &bull; 08:00 AM | Reading Country Club</div>
+                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 24 members registered</div>
                                 </div>
                             </div>
                             <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-[#14532d] hover:bg-[#166534] shrink-0 transition">
@@ -255,16 +255,16 @@
                         </div>
 
                         <!-- Event 2 -->
-                        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
-                            <div class="flex items-center gap-3.5 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
+                            <div class="flex items-start gap-4 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">DEC</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-0.5">27</span>
+                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">27</span>
                                 </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm truncate">Year-End Championship</div>
-                                    <div class="text-xs text-slate-500 truncate mt-0.5">Sat &bull; 07:30 AM | Ebotse Golf Estate</div>
-                                    <div class="text-xs text-slate-700 font-medium mt-1">👥 16 members registered</div>
+                                <div class="space-y-1 min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm leading-snug">Year-End Championship</div>
+                                    <div class="text-xs text-slate-500 leading-relaxed">Sat &bull; 07:30 AM | Ebotse Golf Estate</div>
+                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 16 members registered</div>
                                 </div>
                             </div>
                             <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shrink-0 transition">
@@ -273,16 +273,16 @@
                         </div>
 
                         <!-- Event 3 -->
-                        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
-                            <div class="flex items-center gap-3.5 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
+                            <div class="flex items-start gap-4 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">JAN</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-0.5">10</span>
+                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">10</span>
                                 </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm truncate">New Year Fourball Alliance</div>
-                                    <div class="text-xs text-slate-500 truncate mt-0.5">Sat &bull; 07:45 AM | Waterkloof Golf Club</div>
-                                    <div class="text-xs text-slate-700 font-medium mt-1">👥 20 members registered</div>
+                                <div class="space-y-1 min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm leading-snug">New Year Fourball Alliance</div>
+                                    <div class="text-xs text-slate-500 leading-relaxed">Sat &bull; 07:45 AM | Waterkloof Golf Club</div>
+                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 20 members registered</div>
                                 </div>
                             </div>
                             <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shrink-0 transition">
