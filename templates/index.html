@@ -4,29 +4,42 @@
     <div class="lg:col-span-2">
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
-                <h2 class="text-lg font-bold text-slate-700">Player Roster & Handicap Indexes</h2>
+                <div>
+                    <h2 class="text-lg font-bold text-slate-700">Leaderboard &amp; Player Standings</h2>
+                    <p class="text-xs text-slate-500">Click a player name to view their individual round log</p>
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
-                            <th class="px-6 py-3">Player Name</th>
-                            <th class="px-6 py-3 text-center">Total Rounds</th>
-                            <th class="px-6 py-3 text-center">Handicap Index</th>
+                            <th class="px-4 py-3 text-center">#</th>
+                            <th class="px-6 py-3">Player Full Name</th>
+                            <th class="px-4 py-3 text-center">Games Played</th>
+                            <th class="px-4 py-3 text-center">Current Handicap</th>
+                            <th class="px-4 py-3 text-center">Points Accumulated</th>
                             <th class="px-6 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-sm">
                         {% for player in players %}
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="px-6 py-4 font-medium text-slate-800">{{ player.name }}</td>
-                            <td class="px-6 py-4 text-center text-slate-600">{{ player.total_rounds }}</td>
-                            <td class="px-6 py-4 text-center font-bold text-emerald-700">
+                            <td class="px-4 py-4 text-center font-semibold text-slate-500">{{ loop.index }}</td>
+                            <td class="px-6 py-4 font-medium text-slate-800">
+                                <a href="/players/{{ player.id }}" class="hover:text-emerald-700 hover:underline">
+                                    {{ player.name }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-4 text-center text-slate-600">{{ player.total_rounds }}</td>
+                            <td class="px-4 py-4 text-center font-bold text-emerald-700">
                                 {{ player.handicap_index }}
                             </td>
+                            <td class="px-4 py-4 text-center font-bold text-slate-900">
+                                {{ player.points }}
+                            </td>
                             <td class="px-6 py-4 text-right flex justify-end gap-3 items-center">
-                                <a href="/players/{{ player.id }}" class="text-emerald-600 hover:text-emerald-800 font-semibold">Audit</a>
-                                <button onclick="editPlayer({{ player.id }}, '{{ player.name }}')" class="text-blue-600 hover:text-blue-800 font-semibold">Edit</button>
+                                <a href="/audit/{{ player.id }}" class="text-emerald-600 hover:text-emerald-800 font-semibold">Audit</a>
+                                <button onclick="editPlayer({{ player.id }}, '{{ player.name|e }}')" class="text-blue-600 hover:text-blue-800 font-semibold">Edit</button>
                                 <form action="/player/delete/{{ player.id }}" method="POST" onsubmit="return confirm('WARNING: This deletes the player and all their scores permanently. Proceed?');" class="inline">
                                     <button type="submit" class="text-red-600 hover:text-red-800 font-semibold">Delete</button>
                                 </form>
@@ -34,7 +47,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="4" class="px-6 py-8 text-center text-slate-400">No players registered yet. Add one to begin!</td>
+                            <td colspan="6" class="px-6 py-8 text-center text-slate-400">No players registered yet. Add one to begin!</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -42,7 +55,7 @@
             </div>
         </div>
     </div>
-    
+
     <div>
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
             <h2 class="text-lg font-bold text-slate-700 mb-4">Add New Player</h2>
@@ -68,7 +81,7 @@ function editPlayer(id, currentName) {
     if (newName && newName.trim() !== "" && newName !== currentName) {
         let form = document.getElementById('editPlayerForm');
         form.action = "/player/edit/" + id;
-        document.getElementById('editPlayerName').value = newName;
+        document.getElementById('editPlayerName').value = newName.trim();
         form.submit();
     }
 }

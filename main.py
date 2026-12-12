@@ -32,21 +32,47 @@ def dashboard(request: Request):
     conn = get_db_connection()
     players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
     player_data = []
+
     for p in players:
         rounds = conn.execute(
-            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
-            (p["id"],)
+            """
+            SELECT rounds.score_differential, rounds.adjusted_gross_score, tees.par
+            FROM rounds
+            JOIN tees ON rounds.tee_id = tees.id
+            WHERE rounds.player_id = ?
+            ORDER BY rounds.date_played DESC, rounds.id DESC
+            """,
+            (p["id"],),
         ).fetchall()
+
         diffs = [r["score_differential"] for r in rounds]
         h_index = calculate_handicap_index(diffs)
+
+        # Example points logic: replace this with your actual points rule!
+        # Here, each round played awards base points + bonus if net/adjusted score beats par
+        accumulated_points = 0
+        for r in rounds:
+            accumulated_points += 2  # 2 pts per round played (example)
+            if r["par"] and r["adjusted_gross_score"] < r["par"]:
+                accumulated_points += (r["par"] - r["adjusted_gross_score"])
+
         player_data.append({
             "id": p["id"],
             "name": p["name"],
             "total_rounds": len(rounds),
-            "handicap_index": h_index if h_index is not None else "Unassigned"
+            "handicap_index": h_index if h_index is not None else "Unassigned",
+            "h_index_sort": h_index if h_index is not None else 999.0,
+            "points": accumulated_points,
         })
+
+    # Sort leaderboard: highest points first, then lowest handicap index
+    player_data.sort(key=lambda x: (-x["points"], x["h_index_sort"], x["name"]))
     conn.close()
-    return templates.TemplateResponse("index.html", {"request": request, "players": player_data})
+
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "players": player_data},
+    )
 
 @app.post("/players/add")
 def add_player(name: str = Form(...)):
@@ -388,26 +414,26 @@ def audit_player(request: Request, player_id: int):
     player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
     if not player:
         raise HTTPException(status_code=404, detail="Player not found")
-    
+
     # Get local rounds
     local_rounds = conn.execute("""
         SELECT date_played, score_differential, gross_score
         FROM rounds WHERE player_id = ?
         ORDER BY date_played DESC
     """, (player_id,)).fetchall()
-    
+
     # Get external rounds ledger
     ext_rounds = conn.execute("""
         SELECT id, date_played, course_name, gross_score, course_rating, slope_rating, score_differential
         FROM external_rounds WHERE player_id = ?
         ORDER BY date_played DESC
     """, (player_id,)).fetchall()
-    
+
     local_diffs = [r["score_differential"] for r in local_rounds]
     official_hi = calculate_handicap_index(local_diffs)
-    
+
     hna_handicap = player["hna_handicap"]
-    
+
     # If HNA Handicap is explicitly given, it takes precedence for calculation metrics
     if hna_handicap is not None:
         reimagined_hi = hna_handicap
@@ -428,7 +454,7 @@ def audit_player(request: Request, player_id: int):
             combined_records.append({"date": r["date_played"], "diff": r["score_differential"], "type": "Local"})
         for r in ext_rounds:
             combined_records.append({"date": r["date_played"], "diff": r["score_differential"], "type": "External"})
-        
+
         combined_records.sort(key=lambda x: x["date"], reverse=True)
         recent_20 = [r["diff"] for r in combined_records[:20]]
         reimagined_hi = calculate_handicap_index(recent_20)
