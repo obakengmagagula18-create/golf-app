@@ -1,4 +1,5 @@
 from urllib.parse import quote, unquote
+import os
 import json
 from datetime import datetime, timedelta
 from fastapi import FastAPI, Request, Form, HTTPException
@@ -25,6 +26,46 @@ from handicap import (
 
 app = FastAPI(title="Brethren In Golf (BIG)")
 templates = Jinja2Templates(directory="templates")
+
+
+ADMIN_PASSWORD = os.getenv("BIG_ADMIN_PASSWORD", "BIGAdmin2026!")
+
+
+def is_admin(request: Request) -> bool:
+    return request.cookies.get("big_admin_auth") == "1"
+
+
+@app.post("/admin/unlock")
+async def unlock_admin(request: Request):
+    form_data = await request.form()
+    password = (form_data.get("password") or "").strip()
+    next_url = (form_data.get("next") or "/").strip()
+    if not next_url.startswith("/"):
+        next_url = "/"
+
+    if password == ADMIN_PASSWORD:
+        response = RedirectResponse(url=next_url, status_code=303)
+        response.set_cookie(
+            key="big_admin_auth",
+            value="1",
+            max_age=60 * 60 * 24 * 7,
+            httponly=True,
+            samesite="lax",
+        )
+        return response
+
+    return RedirectResponse(url=f"{next_url}?admin_error=1", status_code=303)
+
+
+@app.post("/admin/lock")
+def lock_admin(request: Request):
+    next_url = request.query_params.get("next") or "/"
+    if not next_url.startswith("/"):
+        next_url = "/"
+    response = RedirectResponse(url=next_url, status_code=303)
+    response.delete_cookie("big_admin_auth")
+    return response
+
 
 
 def get_current_user(request: Request) -> str | None:
@@ -220,7 +261,9 @@ def dashboard(request: Request):
 
 
 @app.post("/players/add")
-def add_player(name: str = Form(...)):
+def add_player(request: Request, name: str = Form(...)):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     conn = get_db_connection()
     conn.execute("INSERT INTO players (name) VALUES (?)", (name.strip(),))
     conn.commit()
@@ -259,6 +302,8 @@ def add_course_form(request: Request):
 
 @app.post("/courses/add")
 async def add_course_submit(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     form_data = await request.form()
     course_name = form_data.get("course_name")
     location = form_data.get("location")
@@ -317,6 +362,8 @@ def get_tee_holes(tee_id: int):
 
 @app.post("/rounds/add")
 async def round_entry_submit(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     form_data = await request.form()
     entry_type = form_data.get("entry_type", "single")
     tee_id = int(form_data.get("tee_id"))
@@ -403,6 +450,9 @@ async def round_entry_submit(request: Request):
 
 @app.post("/players/{player_id}/batch-rounds")
 async def batch_add_player_rounds(player_id: int, request: Request):
+
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     form_data = await request.form()
     game_keys = form_data.getlist("game_keys")
     conn = get_db_connection()
@@ -593,6 +643,8 @@ def gameday(request: Request):
 
 @app.post("/gameday/save")
 async def save_gameday_plan(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -675,30 +727,25 @@ async def save_gameday_plan(request: Request):
     conn.close()
     return RedirectResponse(url="/gameday", status_code=303)
 
-
-
-
-
-
-
-
-
-
-
 @app.post("/round/delete/{round_id}")
-def handle_delete_round(round_id: int):
+def handle_delete_round(request: Request, round_id: int):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     delete_round(round_id)
     return RedirectResponse(url="/", status_code=303)
 
-
 @app.post("/player/edit/{player_id}")
-def handle_edit_player(player_id: int, name: str = Form(...)):
+def handle_edit_player(request: Request, player_id: int, name: str = Form(...)):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     update_player_name(player_id, name)
     return RedirectResponse(url="/", status_code=303)
 
 
 @app.post("/player/delete/{player_id}")
-def handle_delete_player(player_id: int):
+def handle_delete_player(request: Request, player_id: int):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     delete_player(player_id)
     return RedirectResponse(url="/", status_code=303)
 
@@ -711,6 +758,8 @@ def api_get_course_by_date(date_played: str):
 
 @app.post("/round/edit/{round_id}")
 async def handle_edit_round(round_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     form_data = await request.form()
     gross = int(form_data.get("gross_score"))
     adj_gross = int(form_data.get("adjusted_gross_score"))
@@ -876,85 +925,6 @@ def handle_delete_ext_round(ext_round_id: int, request: Request):
     delete_external_round(ext_round_id)
     return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
 
-@app.get("/leaderboard")
-def leaderboard_page(request: Request):
-    current_user = get_current_user(request)
-    if not current_user:
-        return RedirectResponse(url="/login", status_code=303)
-
-    conn = get_db_connection()
-    players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
-    tees = conn.execute("""
-        SELECT tees.id, courses.course_name, tees.tee_name
-        FROM tees JOIN courses ON tees.course_id = courses.id
-        ORDER BY courses.course_name, tees.tee_name
-    """).fetchall()
-
-    # All recorded game dates in game_points, plus any round dates not yet recorded
-    recorded_games = conn.execute("""
-        SELECT
-            gp.game_date,
-            gp.tee_id,
-            COALESCE(courses.course_name, 'Club Game') AS course_name,
-            COUNT(CASE WHEN gp.attended = 1 THEN 1 END) AS attendees,
-            MAX(gp.points_earned) AS top_points
-        FROM game_points gp
-        LEFT JOIN tees ON gp.tee_id = tees.id
-        LEFT JOIN courses ON tees.course_id = courses.id
-        GROUP BY gp.game_date, gp.tee_id
-        ORDER BY gp.game_date DESC
-    """).fetchall()
-
-    # Build season totals per player from game_points
-    season_rows = []
-    total_games_count = len(recorded_games)
-
-    for p in players:
-        gp_rows = conn.execute("""
-            SELECT game_date, finish_position, points_earned, attended
-            FROM game_points
-            WHERE player_id = ?
-            ORDER BY game_date DESC
-        """, (p["id"],)).fetchall()
-
-        total_points = sum(r["points_earned"] for r in gp_rows)
-        games_attended = sum(1 for r in gp_rows if r["attended"] == 1)
-        last_points = gp_rows[0]["points_earned"] if gp_rows else 0
-
-        rounds = conn.execute(
-            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
-            (p["id"],),
-        ).fetchall()
-        diffs = [r["score_differential"] for r in rounds]
-        h_index = calculate_handicap_index(diffs)
-
-        season_rows.append({
-            "id": p["id"],
-            "name": p["name"],
-            "total_points": total_points,
-            "games_attended": games_attended,
-            "last_points": last_points,
-            "handicap_index": h_index if h_index is not None else "Unassigned",
-            "h_index_sort": h_index if h_index is not None else 999.0,
-        })
-
-    season_rows.sort(key=lambda x: (-x["total_points"], -x["games_attended"], x["h_index_sort"], x["name"]))
-    conn.close()
-
-    return templates.TemplateResponse(
-        "leaderboard.html",
-        {
-            "request": request,
-            "current_user": current_user,
-            "standings": season_rows,
-            "champion": season_rows[0] if season_rows else None,
-            "players": players,
-            "tees": tees,
-            "recorded_games": recorded_games,
-            "total_games_count": total_games_count,
-        },
-    )
-
 @app.post("/leaderboard/record")
 async def record_game_leaderboard(request: Request):
     current_user = get_current_user(request)
@@ -992,114 +962,7 @@ async def record_game_leaderboard(request: Request):
     conn.commit()
     conn.close()
     return RedirectResponse(url="/leaderboard", status_code=303)
-    current_user = get_current_user(request)
-    if not current_user:
-        return RedirectResponse(url="/login", status_code=303)
-
-    edit_date = (request.query_params.get("edit_date") or "").strip()
-    edit_tee_raw = (request.query_params.get("tee_id") or "").strip()
-    edit_tee_id = int(edit_tee_raw) if edit_tee_raw.isdigit() else None
-
-    conn = get_db_connection()
-    players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
-    tees = conn.execute("""
-        SELECT tees.id, courses.course_name, tees.tee_name
-        FROM tees JOIN courses ON tees.course_id = courses.id
-        ORDER BY courses.course_name, tees.tee_name
-    """).fetchall()
-
-    recorded_games = conn.execute("""
-        SELECT
-            gp.game_date,
-            gp.tee_id,
-            COALESCE(courses.course_name, 'Club Game') AS course_name,
-            COUNT(CASE WHEN gp.attended = 1 THEN 1 END) AS attendees,
-            MAX(gp.points_earned) AS top_points
-        FROM game_points gp
-        LEFT JOIN tees ON gp.tee_id = tees.id
-        LEFT JOIN courses ON tees.course_id = courses.id
-        GROUP BY gp.game_date, gp.tee_id
-        ORDER BY gp.game_date DESC
-    """).fetchall()
-
-    season_rows = []
-    total_games_count = len(recorded_games)
-
-    for p in players:
-        gp_rows = conn.execute("""
-            SELECT game_date, finish_position, points_earned, attended
-            FROM game_points
-            WHERE player_id = ?
-            ORDER BY game_date DESC
-        """, (p["id"],)).fetchall()
-
-        total_points = sum(r["points_earned"] for r in gp_rows)
-        games_attended = sum(1 for r in gp_rows if r["attended"] == 1)
-        last_points = gp_rows[0]["points_earned"] if gp_rows else 0
-
-        rounds = conn.execute(
-            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
-            (p["id"],),
-        ).fetchall()
-        diffs = [r["score_differential"] for r in rounds]
-        h_index = calculate_handicap_index(diffs)
-
-        season_rows.append({
-            "id": p["id"],
-            "name": p["name"],
-            "total_points": total_points,
-            "games_attended": games_attended,
-            "last_points": last_points,
-            "handicap_index": h_index if h_index is not None else "Unassigned",
-            "h_index_sort": h_index if h_index is not None else 999.0,
-        })
-
-    season_rows.sort(key=lambda x: (-x["total_points"], -x["games_attended"], x["h_index_sort"], x["name"]))
-
-    edit_entries = {}
-    detected_tee_id = edit_tee_id
-    if edit_date:
-        if detected_tee_id is not None:
-            existing_rows = conn.execute("""
-                SELECT player_id, finish_position, points_earned, attended, tee_id
-                FROM game_points
-                WHERE game_date = ? AND (tee_id = ? OR tee_id IS NULL)
-            """, (edit_date, detected_tee_id)).fetchall()
-        else:
-            existing_rows = conn.execute("""
-                SELECT player_id, finish_position, points_earned, attended, tee_id
-                FROM game_points
-                WHERE game_date = ?
-            """, (edit_date,)).fetchall()
-
-        for r in existing_rows:
-            edit_entries[r["player_id"]] = {
-                "attended": bool(r["attended"]),
-                "finish_position": r["finish_position"],
-                "points_earned": r["points_earned"],
-            }
-            if detected_tee_id is None and r["tee_id"] is not None:
-                detected_tee_id = r["tee_id"]
-
-    conn.close()
-
-    return templates.TemplateResponse(
-        "leaderboard.html",
-        {
-            "request": request,
-            "current_user": current_user,
-            "standings": season_rows,
-            "champion": season_rows[0] if season_rows else None,
-            "players": players,
-            "tees": tees,
-            "recorded_games": recorded_games,
-            "total_games_count": total_games_count,
-            "edit_date": edit_date,
-            "edit_tee_id": detected_tee_id,
-            "edit_entries": edit_entries,
-        },
-    )
-
+  
 # --- CLUB CALENDAR ROUTES ---
 
 @app.get("/calendar")
