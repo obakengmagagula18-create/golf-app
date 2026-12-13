@@ -173,6 +173,24 @@ def init_db():
     )
     ''')
 
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS gameday_plans (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        game_date TEXT,
+        first_tee_time TEXT NOT NULL DEFAULT '07:30',
+        tee_interval_mins INTEGER NOT NULL DEFAULT 10,
+        tee_id INTEGER,
+        allowance INTEGER NOT NULL DEFAULT 95,
+        game_format TEXT NOT NULL DEFAULT 'Individual Stableford',
+        scoring_notes TEXT,
+        ntp_holes TEXT,
+        longest_drive_hole TEXT,
+        side_contests TEXT,
+        club_announcements TEXT,
+        roster_json TEXT,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+    ''')
     conn.commit()
     conn.close()
 

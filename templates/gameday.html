@@ -1,75 +1,584 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
-    <h1 class="text-2xl font-bold text-slate-800 mb-4">Game Day / Course Handicap Generator</h1>
-    <form method="GET" action="/gameday" class="flex flex-col md:flex-row gap-4 items-end">
-        <div class="w-full md:w-2/3">
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Select Target Course & Tee Setup</label>
-            <select name="tee_id" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                <option value="">Choose course tee...</option>
-                {% for c in courses %}
-                <option value="{{ c.id }}" {% if selected_tee_id == c.id %}selected{% endif %}>
-                    {{ c.course_name }} — {{ c.tee_name }} (Par {{ c.par }}, Slope {{ c.slope_rating }}, Rating {{ c.course_rating }})
-                </option>
-                {% endfor %}
-            </select>
-        </div>
-        
-        <div class="w-full md:w-1/3">
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1" for="allowance">Handicap Allowance (%):</label>
-            <select name="allowance" id="allowance" onchange="this.form.submit()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                <option value="100" {% if allowance == 100 %}selected{% endif %}>100% (Standard)</option>
-                <option value="90" {% if allowance == 90 %}selected{% endif %}>90%</option>
-                <option value="80" {% if allowance == 80 %}selected{% endif %}>80%</option>
-                <option value="70" {% if allowance == 70 %}selected{% endif %}>70%</option>
-                <option value="60" {% if allowance == 60 %}selected{% endif %}>60%</option>
-                <option value="50" {% if allowance == 50 %}selected{% endif %}>50%</option>
-                <option value="40" {% if allowance == 40 %}selected{% endif %}>40%</option>
-                <option value="30" {% if allowance == 30 %}selected{% endif %}>30%</option>
-                <option value="20" {% if allowance == 20 %}selected{% endif %}>20%</option>
-                <option value="10" {% if allowance == 10 %}selected{% endif %}>10%</option>
-            </select>
+
+<!-- Header Banner -->
+<section class="relative text-white px-8 pt-7 pb-8 shadow-md overflow-hidden bg-[#0b3b1e] print:hidden">
+    <div
+        class="absolute inset-0 bg-cover bg-center"
+        style="background-image: url('https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=1920&q=80');"
+    ></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0d1f16]/95 via-[#0b3b1e]/88 to-[#0d1f16]/85"></div>
+
+    <div class="relative z-10 max-w-6xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div>
+                <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-emerald-200 bg-[#0d1f16]/80 border border-emerald-400/30 px-2.5 py-0.5 rounded mb-2 font-semibold">
+                    Fourball Draw &bull; Carts &bull; Handicaps &bull; Rules
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    BIG Game Day Sheet &amp; Pairing Planner
+                </h1>
+                <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+                    Plan cart-paired fourballs, set format &amp; special holes, calculate playing handicaps, and share with players.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                    type="button"
+                    onclick="copyWhatsAppSheet()"
+                    class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition cursor-pointer"
+                >
+                    📋 Copy WhatsApp Notice
+                </button>
+                <button
+                    type="button"
+                    onclick="window.print()"
+                    class="bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-white/20 transition cursor-pointer"
+                >
+                    🖨️ Print Sheet
+                </button>
+            </div>
         </div>
 
-        <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-medium px-6 py-2 rounded-lg text-sm transition h-[38px] w-full md:w-auto">Generate</button>
+        <!-- Live Game Day Logistics Counters -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl">
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-white">{{ total_playing }}</div>
+                <div class="text-xs text-emerald-200">Players Confirmed</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-emerald-300">{{ fourballs|length }}</div>
+                <div class="text-xs text-emerald-200">Fourball Groups</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-amber-300">{{ total_carts_needed }} Carts</div>
+                <div class="text-xs text-emerald-200">{{ total_cart_riders }} Cart Riders</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-white">{{ total_walkers }}</div>
+                <div class="text-xs text-emerald-200">Walkers</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="max-w-6xl mx-auto px-8 py-8 space-y-8">
+
+    <!-- 1. Game Day Setup & Cart Pairing Form -->
+    <form action="/gameday/save" method="POST" id="gamedayForm" class="space-y-7 print:hidden">
+
+        <!-- Course, Tee Time, Format & Special Holes -->
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-[#14532d] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="font-bold text-base">1. Course, Format &amp; Special Holes Setup</div>
+                {% if upcoming_calendar %}
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="text-emerald-200">Load from Calendar:</span>
+                    <select
+                        onchange="loadFromCalendar(this)"
+                        class="bg-white text-slate-900 rounded-lg px-2.5 py-1 text-xs font-semibold"
+                    >
+                        <option value="">-- Select Scheduled Game --</option>
+                        {% for cal in upcoming_calendar %}
+                        <option
+                            value="{{ cal.id }}"
+                            data-date="{{ cal.game_date }}"
+                            data-time="{{ cal.tee_time }}"
+                            data-tee="{{ cal.tee_id or '' }}"
+                            data-format="{{ cal.format_type }}"
+                        >
+                            {{ cal.game_date }} — {{ cal.title }} ({{ cal.course_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="p-6 space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Game Date</label>
+                        <input
+                            type="date"
+                            name="game_date"
+                            id="gd_date"
+                            value="{{ game_date }}"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">First Tee Time</label>
+                        <input
+                            type="time"
+                            name="first_tee_time"
+                            id="gd_time"
+                            value="{{ first_tee_time }}"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Tee Interval (Mins)</label>
+                        <select
+                            name="tee_interval_mins"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                            <option value="8" {% if tee_interval_mins == 8 %}selected{% endif %}>Every 8 mins</option>
+                            <option value="9" {% if tee_interval_mins == 9 %}selected{% endif %}>Every 9 mins</option>
+                            <option value="10" {% if tee_interval_mins == 10 %}selected{% endif %}>Every 10 mins</option>
+                            <option value="12" {% if tee_interval_mins == 12 %}selected{% endif %}>Every 12 mins</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Handicap Allowance (%)</label>
+                        <select
+                            name="allowance"
+                            id="gd_allowance"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                            <option value="100" {% if allowance == 100 %}selected{% endif %}>100% (Full Handicap)</option>
+                            <option value="95" {% if allowance == 95 %}selected{% endif %}>95% (Standard Club Medal/Stableford)</option>
+                            <option value="90" {% if allowance == 90 %}selected{% endif %}>90%</option>
+                            <option value="85" {% if allowance == 85 %}selected{% endif %}>85% (Betterball / Alliance)</option>
+                            <option value="80" {% if allowance == 80 %}selected{% endif %}>80%</option>
+                            <option value="75" {% if allowance == 75 %}selected{% endif %}>75%</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Target Course &amp; Tee Setup</label>
+                        <select
+                            name="tee_id"
+                            id="gd_tee_id"
+                            required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                            <option value="">-- Choose course tee --</option>
+                            {% for c in courses %}
+                            <option value="{{ c.id }}" {% if selected_tee_id == c.id %}selected{% endif %}>
+                                {{ c.course_name }} — {{ c.tee_name }} (Par {{ c.par }}, Slope {{ c.slope_rating }}, CR {{ c.course_rating }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Competition Format</label>
+                        <select
+                            name="game_format"
+                            id="gd_format"
+                            onchange="applyFormatPreset(this)"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                            {% for fmt_name, fmt_info in format_guides.items() %}
+                            <option
+                                value="{{ fmt_name }}"
+                                data-allowance="{{ fmt_info.recommended_allowance }}"
+                                data-summary="{{ fmt_info.summary }}"
+                                {% if game_format == fmt_name %}selected{% endif %}
+                            >
+                                {{ fmt_name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        How Scoring Works (Shown on Player Sheet)
+                    </label>
+                    <textarea
+                        name="scoring_notes"
+                        id="gd_scoring_notes"
+                        rows="2"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >{{ scoring_notes }}</textarea>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nearest-the-Pin (NTP) Holes</label>
+                        <input
+                            type="text"
+                            name="ntp_holes"
+                            value="{{ ntp_holes }}"
+                            placeholder="e.g. All Par 3s (Holes 4, 8, 12, 16)"
+                            class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Longest Drive Hole</label>
+                        <input
+                            type="text"
+                            name="longest_drive_hole"
+                            value="{{ longest_drive_hole }}"
+                            placeholder="e.g. Hole 18 (Par 5 — must finish on fairway)"
+                            class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Side Contests &amp; Club Fee</label>
+                        <input
+                            type="text"
+                            name="side_contests"
+                            value="{{ side_contests }}"
+                            placeholder="e.g. 2-Club Pool & R50 Club Game Fee"
+                            class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Player Briefing / Arrival &amp; Pace Rules</label>
+                        <input
+                            type="text"
+                            name="club_announcements"
+                            value="{{ club_announcements }}"
+                            placeholder="e.g. Arrive 30 mins early. Ready golf on all holes."
+                            class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Player Roster, Cart vs Walker & Fourball Pairing Builder -->
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-[#14532d] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="font-bold text-base">2. Cart Allocation &amp; Fourball Pairings</div>
+                    <div class="text-xs text-emerald-200">
+                        Golf carts seat 2 players. Auto-pair groups Cart riders together in pairs so carts are shared cleanly.
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button
+                        type="button"
+                        onclick="autoPairByCarts()"
+                        class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs px-3.5 py-2 rounded-lg shadow transition cursor-pointer"
+                    >
+                        🛺 Auto-Generate Cart-Friendly Fourballs
+                    </button>
+                    <button
+                        type="submit"
+                        class="bg-white hover:bg-emerald-50 text-[#14532d] font-bold text-xs px-4 py-2 rounded-lg shadow transition cursor-pointer"
+                    >
+                        Save &amp; Update Game Sheet
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm" id="rosterPairingTable">
+                    <thead>
+                        <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                            <th class="py-3 px-4 text-center">Playing?</th>
+                            <th class="py-3 px-4">Player</th>
+                            <th class="py-3 px-3 text-center">Mode (Cart / Walk)</th>
+                            <th class="py-3 px-3 text-center">Fourball Group #</th>
+                            <th class="py-3 px-3 text-center">Handicap Index</th>
+                            <th class="py-3 px-3 text-center">Course HCP</th>
+                            <th class="py-3 px-4 text-center">Playing HCP ({{ allowance }}%)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for p in player_rows %}
+                        <tr class="hover:bg-emerald-50/30 transition player-roster-row" data-player-name="{{ p.name }}">
+                            <td class="py-3 px-4 text-center">
+                                <input
+                                    type="checkbox"
+                                    name="playing_{{ p.id }}"
+                                    class="playing-checkbox w-4 h-4 accent-[#0e5a2c] cursor-pointer"
+                                    {% if p.playing %}checked{% endif %}
+                                >
+                            </td>
+                            <td class="py-3 px-4 font-bold text-slate-900">{{ p.name }}</td>
+                            <td class="py-3 px-3 text-center">
+                                <select
+                                    name="transport_{{ p.id }}"
+                                    class="transport-select border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white text-slate-900"
+                                >
+                                    <option value="Cart" {% if p.transport == 'Cart' %}selected{% endif %}>🛺 Golf Cart</option>
+                                    <option value="Walk" {% if p.transport == 'Walk' %}selected{% endif %}>🚶 Walking</option>
+                                </select>
+                            </td>
+                            <td class="py-3 px-3 text-center">
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="20"
+                                    name="group_{{ p.id }}"
+                                    value="{{ p.group }}"
+                                    class="group-input w-16 border border-slate-300 rounded-lg px-2 py-1 text-center text-sm font-bold text-slate-900"
+                                >
+                            </td>
+                            <td class="py-3 px-3 text-center text-slate-600 font-medium">{{ p.handicap_index }}</td>
+                            <td class="py-3 px-3 text-center text-slate-600 font-medium">{{ p.course_handicap }}</td>
+                            <td class="py-3 px-4 text-center font-extrabold text-[#0e5a2c] text-base">{{ p.playing_handicap }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">No players found. Add members on the Membership page first.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button
+                    type="submit"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-bold px-6 py-2.5 rounded-xl text-sm transition cursor-pointer"
+                >
+                    Save &amp; Generate Official Game Day Sheet
+                </button>
+            </div>
+        </div>
     </form>
-</div>
 
-{% if selected_tee %}
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-        <div>
-            <h2 class="text-lg font-bold text-slate-800">Playing Reference Sheet: {{ selected_tee.course_name }} ({{ selected_tee.tee_name }})</h2>
-            <p class="text-xs text-slate-500">Course Rating: {{ selected_tee.course_rating }} | Slope Rating: {{ selected_tee.slope_rating }} | Par: {{ selected_tee.par }} | Allowance: {{ allowance }}%</p>
+    <!-- 3. Official Player Communication Sheet (Printable & Shareable) -->
+    <div id="official-gameday-sheet" class="bg-white rounded-2xl shadow-sm border-2 border-[#14532d]/30 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <span class="text-[11px] uppercase tracking-widest text-emerald-200 font-bold block">
+                    Brethren In Golf (BIG) &bull; Official Player Sheet
+                </span>
+                <h2 class="text-xl font-extrabold mt-0.5">
+                    {% if selected_tee %}{{ selected_tee.course_name }} ({{ selected_tee.tee_name }}){% else %}Course Not Selected Yet{% endif %}
+                    {% if game_date %} &bull; {{ game_date }}{% endif %}
+                </h2>
+                {% if selected_tee %}
+                <p class="text-xs text-emerald-100 mt-0.5">
+                    Par {{ selected_tee.par }} &bull; Course Rating {{ selected_tee.course_rating }} &bull; Slope {{ selected_tee.slope_rating }} &bull; Format: {{ game_format }} ({{ allowance }}% Allowance)
+                </p>
+                {% endif %}
+            </div>
+
+            <div class="flex items-center gap-2 print:hidden">
+                <button
+                    type="button"
+                    onclick="copyWhatsAppSheet()"
+                    class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs px-3.5 py-2 rounded-lg transition cursor-pointer"
+                >
+                    Copy for WhatsApp
+                </button>
+                <button
+                    type="button"
+                    onclick="window.print()"
+                    class="bg-white/15 hover:bg-white/25 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition cursor-pointer"
+                >
+                    Print
+                </button>
+            </div>
         </div>
-        <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium px-3 py-1.5 rounded transition">Print Sheet</button>
-    </div>
-    <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-            <thead>
-                <tr class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
-                    <th class="px-6 py-3">Player Name</th>
-                    <th class="px-6 py-3 text-center">Handicap Index</th>
-                    <th class="px-6 py-3 text-center">Course Handicap (100%)</th>
-                    <th class="px-6 py-3 text-center">Playing Handicap ({{ allowance }}%)</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 text-sm">
-                {% for p in player_handicaps %}
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="px-6 py-4 font-bold text-slate-800">{{ p.name }}</td>
-                    <td class="px-6 py-4 text-center text-slate-600">{{ p.handicap_index }}</td>
-                    <td class="px-6 py-4 text-center text-slate-500 font-medium">{{ p.course_handicap }}</td>
-                    <td class="px-6 py-4 text-center font-extrabold text-emerald-700 text-lg">{{ p.playing_handicap }}</td>
-                </tr>
+
+        <div class="p-6 space-y-6">
+            <!-- Fourball Tee Times & Cart Pairings Grid -->
+            <div>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
+                    Tee Times, Fourball Draw &amp; Cart Allocations
+                </h3>
+
+                {% if fourballs %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% for fb in fourballs %}
+                    <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/70">
+                        <div class="bg-[#1c2d24] text-white px-4 py-2.5 flex items-center justify-between">
+                            <div class="font-bold text-sm">
+                                Group {{ fb.group_num }} &bull; Tee Time {{ fb.tee_time }}
+                            </div>
+                            <div class="text-xs font-semibold text-amber-300">
+                                🛺 {{ fb.carts_needed }} Cart{% if fb.carts_needed != 1 %}s{% endif %} &bull; 🚶 {{ fb.walkers_count }} Walk
+                            </div>
+                        </div>
+
+                        {% if fb.cart_pairs %}
+                        <div class="px-4 py-2 bg-amber-50 border-b border-amber-200/70 text-xs text-amber-900 font-semibold">
+                            Cart Pairing{% if fb.cart_pairs|length > 1 %}s{% endif %}:
+                            {% for cp in fb.cart_pairs %}
+                                <span class="inline-block bg-white border border-amber-300 rounded px-2 py-0.5 ml-1">Cart {{ loop.index }}: {{ cp }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="divide-y divide-slate-200/80 bg-white">
+                            {% for m in fb.players %}
+                            <div class="px-4 py-2.5 flex items-center justify-between text-sm">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-slate-900">{{ m.name }}</span>
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full {% if m.transport == 'Cart' %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-700{% endif %}">
+                                        {% if m.transport == 'Cart' %}🛺 Cart{% else %}🚶 Walk{% endif %}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-slate-600">
+                                    Index: <b>{{ m.handicap_index }}</b> |
+                                    Playing HCP: <span class="font-extrabold text-[#0e5a2c] text-sm">{{ m.playing_handicap }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
                 {% else %}
-                <tr>
-                    <td colspan="4" class="px-6 py-8 text-center text-slate-400">No players found.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                <p class="text-sm text-slate-400">No players marked as playing yet.</p>
+                {% endif %}
+            </div>
+
+            <!-- Format, Scoring & Special Holes Communication Box -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4 space-y-2">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-[#0e5a2c]">
+                        Format &amp; Scoring Rules ({{ game_format }})
+                    </div>
+                    <p class="text-xs text-slate-700 leading-relaxed">{{ scoring_notes }}</p>
+                    <div class="text-xs text-slate-700 pt-1">
+                        <b>Briefing &amp; Pace:</b> {{ club_announcements }}
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-xs text-slate-700">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                        Special Holes &amp; Side Contests
+                    </div>
+                    <div><b>🎯 Nearest-the-Pin (NTP):</b> {{ ntp_holes }}</div>
+                    <div><b>🚀 Longest Drive:</b> {{ longest_drive_hole }}</div>
+                    <div><b>💰 Club Fee &amp; Pots:</b> {{ side_contests }}</div>
+                </div>
+            </div>
+        </div>
     </div>
-</div>
-{% endif %}
+
+</section>
+
+<!-- Hidden WhatsApp Message Template for One-Click Copy -->
+<textarea id="whatsappShareBuffer" class="hidden" readonly>*BRETHREN IN GOLF (BIG) — GAME DAY SHEET*
+{% if game_date %}Date: {{ game_date }}{% endif %}
+{% if selected_tee %}Course: {{ selected_tee.course_name }} ({{ selected_tee.tee_name }} | Par {{ selected_tee.par }}){% endif %}
+Format: {{ game_format }} ({{ allowance }}% Handicap Allowance)
+
+*FOURBALL DRAW & CARTS*
+{% for fb in fourballs %}*Group {{ fb.group_num }} — {{ fb.tee_time }}* ({{ fb.carts_needed }} Cart{% if fb.carts_needed != 1 %}s{% endif %}, {{ fb.walkers_count }} Walk)
+{% if fb.cart_pairs %}{% for cp in fb.cart_pairs %}• Cart {{ loop.index }}: {{ cp }}
+{% endfor %}{% endif %}{% for m in fb.players %}- {{ m.name }} [{{ m.transport }}] — Playing HCP: {{ m.playing_handicap }} (Index {{ m.handicap_index }})
+{% endfor %}
+{% endfor %}*SPECIAL HOLES & CONTESTS*
+• NTP: {{ ntp_holes }}
+• Longest Drive: {{ longest_drive_hole }}
+• Club Fee & Pots: {{ side_contests }}
+
+*SCORING & BRIEFING*
+• {{ scoring_notes }}
+• {{ club_announcements }}</textarea>
+
+<script>
+function autoPairByCarts() {
+    const rows = Array.from(document.querySelectorAll(".player-roster-row"));
+    const cartRows = [];
+    const walkRows = [];
+
+    rows.forEach((row) => {
+        const playing = row.querySelector(".playing-checkbox").checked;
+        if (!playing) return;
+        const transport = row.querySelector(".transport-select").value;
+        if (transport === "Cart") {
+            cartRows.push(row);
+        } else {
+            walkRows.push(row);
+        }
+    });
+
+    // Pair cart riders into blocks of 2 (1 cart = 2 riders)
+    const cartPairs = [];
+    for (let i = 0; i < cartRows.length; i += 2) {
+        cartPairs.push(cartRows.slice(i, i + 2));
+    }
+
+    // Build groups of up to 4:
+    // Priority 1: Two cart pairs together (4 cart riders = 2 carts in 1 fourball)
+    // Priority 2: Remaining single cart pair (2 riders = 1 cart) + 2 walkers
+    // Priority 3: Remaining walkers in groups of 4
+    const groups = [];
+    let pairIdx = 0;
+    let walkIdx = 0;
+
+    while (pairIdx + 1 < cartPairs.length) {
+        groups.push([...cartPairs[pairIdx], ...cartPairs[pairIdx + 1]]);
+        pairIdx += 2;
+    }
+
+    if (pairIdx < cartPairs.length) {
+        const currentGroup = [...cartPairs[pairIdx]];
+        pairIdx += 1;
+        while (currentGroup.length < 4 && walkIdx < walkRows.length) {
+            currentGroup.push(walkRows[walkIdx]);
+            walkIdx += 1;
+        }
+        groups.push(currentGroup);
+    }
+
+    while (walkIdx < walkRows.length) {
+        groups.push(walkRows.slice(walkIdx, walkIdx + 4));
+        walkIdx += 4;
+    }
+
+    groups.forEach((grpRows, idx) => {
+        const groupNum = idx + 1;
+        grpRows.forEach((r) => {
+            r.querySelector(".group-input").value = groupNum;
+        });
+    });
+
+    alert(`Assigned ${groups.length} cart-friendly group(s). Click "Save & Generate Official Game Day Sheet" to lock in tee times and handicaps.`);
+}
+
+function applyFormatPreset(selectEl) {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    if (!opt) return;
+    const recAllowance = opt.getAttribute("data-allowance");
+    const summary = opt.getAttribute("data-summary");
+    const allowanceEl = document.getElementById("gd_allowance");
+    const notesEl = document.getElementById("gd_scoring_notes");
+    if (allowanceEl && recAllowance) {
+        allowanceEl.value = recAllowance;
+    }
+    if (notesEl && summary) {
+        notesEl.value = summary;
+    }
+}
+
+function loadFromCalendar(selectEl) {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    if (!opt || !opt.value) return;
+    const d = opt.getAttribute("data-date");
+    const t = opt.getAttribute("data-time");
+    const tee = opt.getAttribute("data-tee");
+    if (d) document.getElementById("gd_date").value = d;
+    if (t) document.getElementById("gd_time").value = t;
+    if (tee) document.getElementById("gd_tee_id").value = tee;
+}
+
+function copyWhatsAppSheet() {
+    const buf = document.getElementById("whatsappShareBuffer");
+    if (!buf) return;
+    navigator.clipboard.writeText(buf.value).then(() => {
+        alert("Game Day Sheet copied! Paste it directly into your club WhatsApp group.");
+    }).catch(() => {
+        buf.classList.remove("hidden");
+        buf.select();
+        document.execCommand("copy");
+        buf.classList.add("hidden");
+        alert("Game Day Sheet copied!");
+    });
+}
+</script>
 {% endblock %}
