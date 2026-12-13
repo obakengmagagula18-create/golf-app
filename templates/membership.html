@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Header Banner -->
+<section class="relative text-white px-8 pt-7 pb-8 shadow-md overflow-hidden bg-[#0b3b1e]">
+    <div
+        class="absolute inset-0 bg-cover bg-center"
+        style="background-image: url('https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=1920&q=80');"
+    ></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0d1f16]/95 via-[#0b3b1e]/88 to-[#0d1f16]/85"></div>
+
+    <div class="relative z-10 max-w-6xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div>
+                <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-emerald-200 bg-[#0d1f16]/80 border border-emerald-400/30 px-2.5 py-0.5 rounded mb-2 font-semibold">
+                    Club Roster &amp; Governance
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    BIG Club Membership
+                </h1>
+                <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+                    Store member profiles, roles, contact details, and participation status.
+                </p>
+            </div>
+
+            <button
+                type="button"
+                onclick="toggleAddMemberPanel()"
+                class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition cursor-pointer shrink-0"
+            >
+                + Add Member
+            </button>
+        </div>
+
+        <!-- Participation Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl">
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold">{{ total_members }}</div>
+                <div class="text-xs text-emerald-200">Total Roster</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-emerald-300">{{ active_count }}</div>
+                <div class="text-xs text-emerald-200">Active</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-amber-300">{{ inactive_count }}</div>
+                <div class="text-xs text-emerald-200">Inactive</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-4 py-3 text-center border border-white/15">
+                <div class="text-xl font-bold text-red-300">{{ suspended_count }}</div>
+                <div class="text-xs text-emerald-200">Suspended</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="max-w-6xl mx-auto px-8 py-8 space-y-7">
+
+    <!-- Add Member Collapsible Panel -->
+    <div id="add-member-panel" class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <div class="font-bold text-base">Register New Club Member</div>
+            <button
+                type="button"
+                onclick="toggleAddMemberPanel(false)"
+                class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+            >
+                Cancel
+            </button>
+        </div>
+
+        <form action="/membership/add" method="POST" class="p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Full Name *</label>
+                    <input type="text" name="name" required placeholder="e.g. Edwin Maputla" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Participation Status</label>
+                    <select name="status" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                        <option value="Active" selected>Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="Suspended">Suspended</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Club Role</label>
+                    <input type="text" name="member_role" value="Member" placeholder="e.g. Captain, Treasurer, Member" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Email</label>
+                    <input type="email" name="email" placeholder="member@example.com" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Phone / WhatsApp</label>
+                    <input type="text" name="phone" placeholder="+27 82 000 0000" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Home Club</label>
+                    <input type="text" name="home_club" placeholder="e.g. Waterkloof Golf Club" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Date Joined</label>
+                    <input type="date" name="joined_date" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Official HNA Handicap</label>
+                    <input type="number" step="0.1" name="hna_handicap" placeholder="e.g. 14.2" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Admin Notes</label>
+                    <input type="text" name="notes" placeholder="Dues, committee, or availability notes..." class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <button type="button" onclick="toggleAddMemberPanel(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                    Save Member
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Edit Member Panel -->
+    {% if member_to_edit %}
+    <div class="bg-white/95 rounded-2xl shadow-sm border-2 border-[#0e5a2c]/40 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <div class="font-bold text-base">Edit Member Profile: {{ member_to_edit.name }}</div>
+            <a href="/membership" class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition">
+                Cancel
+            </a>
+        </div>
+
+        <form action="/membership/edit/{{ member_to_edit.id }}" method="POST" class="p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Full Name *</label>
+                    <input type="text" name="name" value="{{ member_to_edit.name }}" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Participation Status</label>
+                    <select name="status" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                        <option value="Active" {% if member_to_edit.status == 'Active' %}selected{% endif %}>Active</option>
+                        <option value="Inactive" {% if member_to_edit.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                        <option value="Suspended" {% if member_to_edit.status == 'Suspended' %}selected{% endif %}>Suspended</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Club Role</label>
+                    <input type="text" name="member_role" value="{{ member_to_edit.member_role }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Email</label>
+                    <input type="email" name="email" value="{{ member_to_edit.email }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Phone / WhatsApp</label>
+                    <input type="text" name="phone" value="{{ member_to_edit.phone }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Home Club</label>
+                    <input type="text" name="home_club" value="{{ member_to_edit.home_club }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Date Joined</label>
+                    <input type="date" name="joined_date" value="{{ member_to_edit.joined_date }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Official HNA Handicap</label>
+                    <input type="number" step="0.1" name="hna_handicap" value="{{ member_to_edit.hna_handicap if member_to_edit.hna_handicap is not none else '' }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Admin Notes</label>
+                    <input type="text" name="notes" value="{{ member_to_edit.notes }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <a href="/membership" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-5 py-2.5 rounded-lg text-sm transition">
+                    Cancel
+                </a>
+                <button type="submit" class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                    Update Member
+                </button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Filter Bar + Member Directory Table -->
+    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="font-bold text-base flex items-center gap-2">
+                <span>👥</span>
+                <span>Club Member Directory</span>
+            </div>
+
+            <form action="/membership" method="GET" class="flex flex-wrap items-center gap-2.5">
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Search name, club, role..."
+                    class="bg-white text-slate-900 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                <select
+                    name="status"
+                    class="bg-white text-slate-900 rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                    <option value="All" {% if status_filter == 'All' %}selected{% endif %}>All Statuses</option>
+                    <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+                    <option value="Inactive" {% if status_filter == 'Inactive' %}selected{% endif %}>Inactive</option>
+                    <option value="Suspended" {% if status_filter == 'Suspended' %}selected{% endif %}>Suspended</option>
+                </select>
+                <button type="submit" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs px-3.5 py-1.5 rounded-lg transition cursor-pointer">
+                    Filter
+                </button>
+                {% if search_query or status_filter != 'All' %}
+                <a href="/membership" class="text-xs text-emerald-100 hover:text-white underline px-1">
+                    Reset
+                </a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                        <th class="py-3 px-4">Member</th>
+                        <th class="py-3 px-3">Role &amp; Status</th>
+                        <th class="py-3 px-3">Contact &amp; Club</th>
+                        <th class="py-3 px-3 text-center">HCP</th>
+                        <th class="py-3 px-3 text-center">Games / Pts</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for m in members %}
+                    <tr class="hover:bg-emerald-50/30 transition">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-900">
+                                <a href="/players/{{ m.id }}" class="hover:text-[#0e5a2c] hover:underline">{{ m.name }}</a>
+                            </div>
+                            <div class="text-xs text-slate-500">
+                                Joined: {{ m.joined_date or 'Not set' }}
+                                {% if m.notes %} &bull; {{ m.notes }}{% endif %}
+                            </div>
+                        </td>
+
+                        <td class="py-3.5 px-3">
+                            <div class="text-xs font-semibold text-slate-800">{{ m.member_role }}</div>
+                            <span class="inline-block mt-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full
+                                {% if m.status == 'Active' %}bg-emerald-100 text-emerald-800
+                                {% elif m.status == 'Inactive' %}bg-amber-100 text-amber-800
+                                {% else %}bg-red-100 text-red-800{% endif %}">
+                                {{ m.status }}
+                            </span>
+                        </td>
+
+                        <td class="py-3.5 px-3 text-xs text-slate-600">
+                            <div class="font-medium text-slate-800">{{ m.home_club or 'No home club set' }}</div>
+                            <div>{{ m.email or '—' }}{% if m.phone %} &bull; {{ m.phone }}{% endif %}</div>
+                        </td>
+
+                        <td class="py-3.5 px-3 text-center">
+                            <div class="font-bold text-[#0e5a2c]">{{ m.handicap_index }}</div>
+                            {% if m.hna_handicap is not none %}
+                            <div class="text-[11px] text-slate-500">HNA: {{ m.hna_handicap }}</div>
+                            {% endif %}
+                        </td>
+
+                        <td class="py-3.5 px-3 text-center text-xs">
+                            <div class="font-bold text-slate-900">{{ m.total_points }} pts</div>
+                            <div class="text-slate-500">{{ m.games_attended }} games</div>
+                        </td>
+
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center gap-2">
+                                <a
+                                    href="/membership?edit_id={{ m.id }}"
+                                    class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-lg transition"
+                                >
+                                    Edit
+                                </a>
+
+                                <form action="/membership/status/{{ m.id }}" method="POST" class="inline">
+                                    {% if m.status == 'Active' %}
+                                    <input type="hidden" name="status" value="Inactive">
+                                    <button type="submit" class="text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                                        Set Inactive
+                                    </button>
+                                    {% else %}
+                                    <input type="hidden" name="status" value="Active">
+                                    <button type="submit" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                                        Activate
+                                    </button>
+                                    {% endif %}
+                                </form>
+
+                                <form
+                                    action="/membership/delete/{{ m.id }}"
+                                    method="POST"
+                                    class="inline"
+                                    onsubmit="return confirm('Remove {{ m.name }} and all their rounds/points from the club?');"
+                                >
+                                    <button type="submit" class="text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                                        Remove
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="py-10 px-4 text-center text-slate-400 text-sm">
+                            No members match the current filter. Click "+ Add Member" to register a member.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+
+<script>
+function toggleAddMemberPanel(forceState) {
+    const panel = document.getElementById("add-member-panel");
+    if (!panel) return;
+    if (typeof forceState === "boolean") {
+        panel.classList.toggle("hidden", !forceState);
+    } else {
+        panel.classList.toggle("hidden");
+    }
+    if (!panel.classList.contains("hidden")) {
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+}
+</script>
+{% endblock %}

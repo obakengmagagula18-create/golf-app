@@ -1092,3 +1092,204 @@ def delete_club_game(game_id: int):
     conn.commit()
     conn.close()
     return RedirectResponse(url="/calendar", status_code=303)
+
+# --- MEMBERSHIP ADMINISTRATION ROUTES ---
+
+@app.get("/membership")
+def membership_page(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    status_filter = (request.query_params.get("status") or "All").strip()
+    search_query = (request.query_params.get("q") or "").strip().lower()
+    edit_id_raw = (request.query_params.get("edit_id") or "").strip()
+    edit_id = int(edit_id_raw) if edit_id_raw.isdigit() else None
+
+    conn = get_db_connection()
+    raw_players = conn.execute("SELECT * FROM players ORDER BY name ASC").fetchall()
+
+    members = []
+    active_count = 0
+    inactive_count = 0
+    suspended_count = 0
+
+    for p in raw_players:
+        p_status = p["status"] if "status" in p.keys() and p["status"] else "Active"
+        if p_status == "Active":
+            active_count += 1
+        elif p_status == "Inactive":
+            inactive_count += 1
+        elif p_status == "Suspended":
+            suspended_count += 1
+
+        rounds = conn.execute(
+            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
+            (p["id"],),
+        ).fetchall()
+        diffs = [r["score_differential"] for r in rounds]
+        h_index = calculate_handicap_index(diffs)
+
+        pts_row = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(points_earned), 0) AS total_points,
+                COALESCE(SUM(CASE WHEN attended = 1 THEN 1 ELSE 0 END), 0) AS games_attended
+            FROM game_points
+            WHERE player_id = ?
+            """,
+            (p["id"],),
+        ).fetchone()
+
+        member_obj = {
+            "id": p["id"],
+            "name": p["name"],
+            "email": p["email"] if "email" in p.keys() and p["email"] else "",
+            "phone": p["phone"] if "phone" in p.keys() and p["phone"] else "",
+            "home_club": p["home_club"] if "home_club" in p.keys() and p["home_club"] else "",
+            "member_role": p["member_role"] if "member_role" in p.keys() and p["member_role"] else "Member",
+            "status": p_status,
+            "joined_date": p["joined_date"] if "joined_date" in p.keys() and p["joined_date"] else "",
+            "notes": p["notes"] if "notes" in p.keys() and p["notes"] else "",
+            "hna_handicap": p["hna_handicap"],
+            "handicap_index": h_index if h_index is not None else "Unassigned",
+            "total_points": pts_row["total_points"],
+            "games_attended": pts_row["games_attended"],
+            "rounds_logged": len(rounds),
+        }
+
+        matches_status = (status_filter == "All") or (member_obj["status"].lower() == status_filter.lower())
+        matches_search = (
+            not search_query
+            or search_query in member_obj["name"].lower()
+            or search_query in member_obj["email"].lower()
+            or search_query in member_obj["home_club"].lower()
+            or search_query in member_obj["member_role"].lower()
+        )
+        if matches_status and matches_search:
+            members.append(member_obj)
+
+    member_to_edit = None
+    if edit_id is not None:
+        row = conn.execute("SELECT * FROM players WHERE id = ?", (edit_id,)).fetchone()
+        if row:
+            member_to_edit = {
+                "id": row["id"],
+                "name": row["name"],
+                "email": row["email"] if "email" in row.keys() and row["email"] else "",
+                "phone": row["phone"] if "phone" in row.keys() and row["phone"] else "",
+                "home_club": row["home_club"] if "home_club" in row.keys() and row["home_club"] else "",
+                "member_role": row["member_role"] if "member_role" in row.keys() and row["member_role"] else "Member",
+                "status": row["status"] if "status" in row.keys() and row["status"] else "Active",
+                "joined_date": row["joined_date"] if "joined_date" in row.keys() and row["joined_date"] else "",
+                "notes": row["notes"] if "notes" in row.keys() and row["notes"] else "",
+                "hna_handicap": row["hna_handicap"],
+            }
+
+    conn.close()
+
+    return templates.TemplateResponse(
+        "membership.html",
+        {
+            "request": request,
+            "current_user": current_user,
+            "members": members,
+            "total_members": len(raw_players),
+            "active_count": active_count,
+            "inactive_count": inactive_count,
+            "suspended_count": suspended_count,
+            "status_filter": status_filter,
+            "search_query": request.query_params.get("q") or "",
+            "member_to_edit": member_to_edit,
+        },
+    )
+
+
+@app.post("/membership/add")
+async def add_member(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    name = (form_data.get("name") or "").strip()
+    email = (form_data.get("email") or "").strip() or None
+    phone = (form_data.get("phone") or "").strip() or None
+    home_club = (form_data.get("home_club") or "").strip() or None
+    member_role = (form_data.get("member_role") or "Member").strip()
+    status = (form_data.get("status") or "Active").strip()
+    joined_date = (form_data.get("joined_date") or "").strip() or None
+    notes = (form_data.get("notes") or "").strip() or None
+    hna_raw = (form_data.get("hna_handicap") or "").strip()
+    hna_val = float(hna_raw) if hna_raw else None
+
+    if name:
+        conn = get_db_connection()
+        conn.execute(
+            """
+            INSERT INTO players (name, hna_handicap, email, phone, home_club, member_role, status, joined_date, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (name, hna_val, email, phone, home_club, member_role, status, joined_date, notes),
+        )
+        conn.commit()
+        conn.close()
+
+    return RedirectResponse(url="/membership", status_code=303)
+
+
+@app.post("/membership/edit/{player_id}")
+async def edit_member(player_id: int, request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    name = (form_data.get("name") or "").strip()
+    email = (form_data.get("email") or "").strip() or None
+    phone = (form_data.get("phone") or "").strip() or None
+    home_club = (form_data.get("home_club") or "").strip() or None
+    member_role = (form_data.get("member_role") or "Member").strip()
+    status = (form_data.get("status") or "Active").strip()
+    joined_date = (form_data.get("joined_date") or "").strip() or None
+    notes = (form_data.get("notes") or "").strip() or None
+    hna_raw = (form_data.get("hna_handicap") or "").strip()
+    hna_val = float(hna_raw) if hna_raw else None
+
+    if name:
+        conn = get_db_connection()
+        conn.execute(
+            """
+            UPDATE players
+            SET name = ?, hna_handicap = ?, email = ?, phone = ?, home_club = ?, member_role = ?, status = ?, joined_date = ?, notes = ?
+            WHERE id = ?
+            """,
+            (name, hna_val, email, phone, home_club, member_role, status, joined_date, notes, player_id),
+        )
+        conn.commit()
+        conn.close()
+
+    return RedirectResponse(url="/membership", status_code=303)
+
+
+@app.post("/membership/status/{player_id}")
+async def toggle_member_status(player_id: int, request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    new_status = (form_data.get("status") or "Active").strip()
+    if new_status in {"Active", "Inactive", "Suspended"}:
+        conn = get_db_connection()
+        conn.execute("UPDATE players SET status = ? WHERE id = ?", (new_status, player_id))
+        conn.commit()
+        conn.close()
+
+    return RedirectResponse(url="/membership", status_code=303)
+
+
+@app.post("/membership/delete/{player_id}")
+def remove_member(player_id: int):
+    delete_player(player_id)
+    return RedirectResponse(url="/membership", status_code=303)

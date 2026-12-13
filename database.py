@@ -10,20 +10,41 @@ def get_db_connection():
 def init_db():
     conn = get_db_connection()
     cursor = conn.cursor()
+
+
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS players (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         hna_handicap REAL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        email TEXT,
+        phone TEXT,
+        home_club TEXT,
+        member_role TEXT NOT NULL DEFAULT 'Member',
+        status TEXT NOT NULL DEFAULT 'Active',
+        joined_date TEXT,
+        notes TEXT
     )
     ''')
-    
-    # Safe migration check for existing databases
-    cursor.execute("PRAGMA table_info(players)")
-    columns = [col[1] for col in cursor.fetchall()]
-    if "hna_handicap" not in columns:
-        cursor.execute("ALTER TABLE players ADD COLUMN hna_handicap REAL")
+
+    existing_player_cols = {
+        row["name"] for row in cursor.execute("PRAGMA table_info(players)").fetchall()
+    }
+    player_migrations = {
+        "hna_handicap": "ALTER TABLE players ADD COLUMN hna_handicap REAL",
+        "email": "ALTER TABLE players ADD COLUMN email TEXT",
+        "phone": "ALTER TABLE players ADD COLUMN phone TEXT",
+        "home_club": "ALTER TABLE players ADD COLUMN home_club TEXT",
+        "member_role": "ALTER TABLE players ADD COLUMN member_role TEXT NOT NULL DEFAULT 'Member'",
+        "status": "ALTER TABLE players ADD COLUMN status TEXT NOT NULL DEFAULT 'Active'",
+        "joined_date": "ALTER TABLE players ADD COLUMN joined_date TEXT",
+        "notes": "ALTER TABLE players ADD COLUMN notes TEXT",
+    }
+    for col_name, ddl in player_migrations.items():
+        if col_name not in existing_player_cols:
+            cursor.execute(ddl)
+
+
 
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS courses (
