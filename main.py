@@ -1,4 +1,5 @@
 from urllib.parse import quote, unquote
+from datetime import datetime
 from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -156,6 +157,37 @@ def dashboard(request: Request):
         """
     ).fetchone()
 
+# Fetch scheduled games from club_games for Upcoming Events
+    raw_club_games = conn.execute(
+        """
+        SELECT id, title, game_date, tee_time, course_name, format_type
+        FROM club_games
+        ORDER BY game_date ASC, tee_time ASC
+        LIMIT 3
+        """
+    ).fetchall()
+
+    upcoming_events = []
+    for g in raw_club_games:
+        try:
+            dt = datetime.strptime(g["game_date"], "%Y-%m-%d")
+            month_str = dt.strftime("%b").upper()
+            day_str = dt.strftime("%d")
+            weekday_str = dt.strftime("%a")
+        except ValueError:
+            month_str = g["game_date"][:7]
+            day_str = g["game_date"][8:10]
+            weekday_str = "Game"
+
+        upcoming_events.append({
+            "id": g["id"],
+            "month": month_str,
+            "day": day_str,
+            "title": g["title"],
+            "meta": f"{weekday_str} • {g['tee_time']} | {g['course_name']}",
+            "format_type": g["format_type"],
+        })
+
     conn.close()
 
     return templates.TemplateResponse(
@@ -167,6 +199,7 @@ def dashboard(request: Request):
             "total_games_played": total_games_played,
             "latest_game": latest_game,
             "team_purse": 0,
+            "upcoming_events": upcoming_events,
         },
     )
 

@@ -207,14 +207,14 @@
                         <span>📅</span>
                         <span>Upcoming Events</span>
                     </div>
-                    <a href="/gameday" class="text-xs font-semibold text-emerald-100 hover:text-white transition">
+                    <a href="/calendar" class="text-xs font-semibold text-emerald-100 hover:text-white transition">
                         View All &rarr;
                     </a>
                 </div>
 
                 <div class="divide-y divide-slate-200/80">
                     {% if upcoming_events %}
-                        {% for ev in upcoming_events[:3] %}
+                        {% for ev in upcoming_events %}
                         <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
                             <div class="flex items-start gap-4 min-w-0">
                                 <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
@@ -224,70 +224,23 @@
                                 <div class="space-y-1 min-w-0">
                                     <div class="font-bold text-slate-900 text-sm leading-snug">{{ ev.title }}</div>
                                     <div class="text-xs text-slate-500 leading-relaxed">{{ ev.meta }}</div>
-                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 {{ ev.registered }} members registered</div>
+                                    <div class="text-xs text-emerald-800 font-semibold pt-0.5">{{ ev.format_type }}</div>
                                 </div>
                             </div>
                             <a
-                                href="/gameday"
+                                href="/calendar"
                                 class="px-4 py-2 rounded-full text-xs font-bold text-white shrink-0 transition {% if loop.first %}bg-[#14532d] hover:bg-[#166534]{% else %}bg-amber-600 hover:bg-amber-700{% endif %}"
                             >
-                                RSVP
+                                Details
                             </a>
                         </div>
                         {% endfor %}
                     {% else %}
-                        <!-- Event 1 -->
-                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
-                            <div class="flex items-start gap-4 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">DEC</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">19</span>
-                                </div>
-                                <div class="space-y-1 min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm leading-snug">December Monthly Medal</div>
-                                    <div class="text-xs text-slate-500 leading-relaxed">Sat &bull; 08:00 AM | Reading Country Club</div>
-                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 24 members registered</div>
-                                </div>
-                            </div>
-                            <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-[#14532d] hover:bg-[#166534] shrink-0 transition">
-                                RSVP
-                            </a>
-                        </div>
-
-                        <!-- Event 2 -->
-                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
-                            <div class="flex items-start gap-4 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">DEC</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">27</span>
-                                </div>
-                                <div class="space-y-1 min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm leading-snug">Year-End Championship</div>
-                                    <div class="text-xs text-slate-500 leading-relaxed">Sat &bull; 07:30 AM | Ebotse Golf Estate</div>
-                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 16 members registered</div>
-                                </div>
-                            </div>
-                            <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shrink-0 transition">
-                                RSVP
-                            </a>
-                        </div>
-
-                        <!-- Event 3 -->
-                        <div class="px-6 py-5 flex items-center justify-between gap-4 hover:bg-slate-50/90 transition">
-                            <div class="flex items-start gap-4 min-w-0">
-                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0 mt-0.5">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">JAN</span>
-                                    <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">10</span>
-                                </div>
-                                <div class="space-y-1 min-w-0">
-                                    <div class="font-bold text-slate-900 text-sm leading-snug">New Year Fourball Alliance</div>
-                                    <div class="text-xs text-slate-500 leading-relaxed">Sat &bull; 07:45 AM | Waterkloof Golf Club</div>
-                                    <div class="text-xs text-slate-700 font-medium pt-0.5">👥 20 members registered</div>
-                                </div>
-                            </div>
-                            <a href="/gameday" class="px-4 py-2 rounded-full text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shrink-0 transition">
-                                RSVP
-                            </a>
+                        <div class="px-6 py-12 text-center">
+                            <p class="text-sm font-semibold text-slate-500">No events</p>
+                            <p class="text-xs text-slate-400 mt-1">
+                                Add games in the <a href="/calendar" class="text-[#0e5a2c] font-semibold hover:underline">Calendar</a> to see them here.
+                            </p>
                         </div>
                     {% endif %}
                 </div>
