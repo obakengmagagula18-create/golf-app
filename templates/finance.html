@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Header Banner -->
+<section class="relative text-white px-8 pt-7 pb-8 shadow-md overflow-hidden bg-[#0b3b1e]">
+    <div
+        class="absolute inset-0 bg-cover bg-center"
+        style="background-image: url('https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=1920&q=80');"
+    ></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0d1f16]/95 via-[#0b3b1e]/88 to-[#0d1f16]/85"></div>
+
+    <div class="relative z-10 max-w-6xl mx-auto">
+        <div class="mb-6">
+            <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-emerald-200 bg-[#0d1f16]/80 border border-emerald-400/30 px-2.5 py-0.5 rounded mb-2 font-semibold">
+                Open Member Ledger &bull; R50 / Game
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                BIG Club Finances
+            </h1>
+            <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+                Transparent tracking of R50 per-player game collections, club expenses, and current balance.
+            </p>
+        </div>
+
+        <!-- Financial Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-5 py-4 border border-white/15">
+                <div class="text-[11px] uppercase tracking-wider text-emerald-200 font-semibold">Current Club Balance</div>
+                <div class="text-2xl font-extrabold text-white mt-1">R{{ current_balance }}</div>
+                <div class="text-[11px] text-emerald-300 mt-0.5">Available in club account</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-5 py-4 border border-white/15">
+                <div class="text-[11px] uppercase tracking-wider text-emerald-200 font-semibold">Total Collected</div>
+                <div class="text-2xl font-extrabold text-emerald-300 mt-1">R{{ total_collected }}</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">R50 per attending player</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-5 py-4 border border-white/15">
+                <div class="text-[11px] uppercase tracking-wider text-amber-200 font-semibold">Total Spent</div>
+                <div class="text-2xl font-extrabold text-amber-300 mt-1">R{{ total_spent }}</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">Recorded club expenses</div>
+            </div>
+            <div class="bg-[#1c2d24]/95 rounded-2xl px-5 py-4 border border-white/15">
+                <div class="text-[11px] uppercase tracking-wider text-emerald-200 font-semibold">Latest Game Pot</div>
+                <div class="text-2xl font-extrabold text-white mt-1">R{{ last_game_collected }}</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">Most recent game collected</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="max-w-6xl mx-auto px-8 py-8 space-y-8">
+
+    <!-- Record Game Collection (R50/player) + Record Expense -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-7">
+
+        <!-- Record / Update R50 Game Collection -->
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-[#14532d] text-white px-6 py-4 font-bold text-base">
+                Record Game Collection (R50 / Player)
+            </div>
+            <form action="/finance/collection/save" method="POST" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Game Date</label>
+                        <input
+                            type="date"
+                            name="game_date"
+                            required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Players Paid</label>
+                        <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            name="players_paid"
+                            id="players_paid_input"
+                            oninput="updateCalculatedPot()"
+                            required
+                            placeholder="e.g. 12"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Fee / Player (R)</label>
+                        <input
+                            type="number"
+                            min="0"
+                            name="fee_per_player"
+                            id="fee_per_player_input"
+                            value="50"
+                            oninput="updateCalculatedPot()"
+                            required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl px-4 py-3 flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#0e5a2c]">Amount Collected</span>
+                    <span id="calculated_pot_display" class="text-lg font-black text-[#14532d]">R0</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Notes (Optional)</label>
+                    <input
+                        type="text"
+                        name="notes"
+                        placeholder="e.g. Paid via EFT / cash collected after round"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    class="w-full bg-[#14532d] hover:bg-[#166534] text-white font-semibold py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Save Game Collection
+                </button>
+            </form>
+        </div>
+
+        <!-- Record Club Expense -->
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-[#14532d] text-white px-6 py-4 font-bold text-base">
+                Record Club Expense &amp; Member Note
+            </div>
+            <form action="/finance/expense/add" method="POST" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Date</label>
+                        <input
+                            type="date"
+                            name="expense_date"
+                            required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Amount Spent (R)</label>
+                        <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            name="amount"
+                            required
+                            placeholder="e.g. 450"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">What Was It Spent On?</label>
+                        <input
+                            type="text"
+                            name="title"
+                            required
+                            placeholder="e.g. Nearest-the-pin prizes, refreshments"
+                            class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Category</label>
+                        <select
+                            name="category"
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                        >
+                            <option value="Prizes & Trophies">Prizes &amp; Trophies</option>
+                            <option value="Refreshments & Hospitality">Refreshments &amp; Hospitality</option>
+                            <option value="Club Gear & Admin">Club Gear &amp; Admin</option>
+                            <option value="Event / Year-End">Event / Year-End</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Member Transparency Note / Reason</label>
+                    <input
+                        type="text"
+                        name="notes"
+                        placeholder="Details shared with members (receipt, approval, purpose)..."
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    class="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Record Expense
+                </button>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Transparent Club Financial Ledger -->
+    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="font-bold text-base flex items-center gap-2">
+                <span>💰</span>
+                <span>Transparent Club Ledger (Collections &amp; Expenses)</span>
+            </div>
+            <span class="text-xs font-semibold bg-white/15 px-3 py-1 rounded-full">
+                Net Balance: R{{ current_balance }}
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                        <th class="py-3 px-4">Date</th>
+                        <th class="py-3 px-3">Type</th>
+                        <th class="py-3 px-4">Description &amp; Member Note</th>
+                        <th class="py-3 px-3 text-right">Collected (+)</th>
+                        <th class="py-3 px-3 text-right">Spent (-)</th>
+                        <th class="py-3 px-4 text-right">Running Balance</th>
+                        <th class="py-3 px-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for item in ledger_events %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{{ item.date }}</td>
+                        <td class="py-3.5 px-3 whitespace-nowrap">
+                            {% if item.entry_type == 'Collection' %}
+                            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                Collection
+                            </span>
+                            {% else %}
+                            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                Expense
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-slate-900">{{ item.title }}</div>
+                            {% if item.notes %}
+                            <div class="text-xs text-slate-600 mt-0.5">{{ item.notes }}</div>
+                            {% endif %}
+                            <div class="text-[11px] text-slate-400 mt-0.5">Logged by {{ item.recorded_by }}</div>
+                        </td>
+                        <td class="py-3.5 px-3 text-right font-bold text-[#0e5a2c] whitespace-nowrap">
+                            {% if item.credit > 0 %}+R{{ item.credit }}{% else %}—{% endif %}
+                        </td>
+                        <td class="py-3.5 px-3 text-right font-bold text-red-600 whitespace-nowrap">
+                            {% if item.debit > 0 %}-R{{ item.debit }}{% else %}—{% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-extrabold text-slate-900 whitespace-nowrap">
+                            R{{ item.running_balance }}
+                        </td>
+                        <td class="py-3.5 px-3 text-right whitespace-nowrap">
+                            {% if item.entry_type == 'Collection' %}
+                            <form action="/finance/collection/delete/{{ item.ref_id }}" method="POST" onsubmit="return confirm('Delete this game collection record?');" class="inline">
+                                <button type="submit" class="text-xs font-semibold text-red-600 hover:text-red-800 cursor-pointer">Delete</button>
+                            </form>
+                            {% else %}
+                            <form action="/finance/expense/delete/{{ item.ref_id }}" method="POST" onsubmit="return confirm('Delete this expense entry?');" class="inline">
+                                <button type="submit" class="text-xs font-semibold text-red-600 hover:text-red-800 cursor-pointer">Delete</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="py-10 px-4 text-center text-slate-400 text-sm">
+                            No collections or expenses recorded yet. Use the forms above after your next game.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+
+<script>
+function updateCalculatedPot() {
+    const playersEl = document.getElementById("players_paid_input");
+    const feeEl = document.getElementById("fee_per_player_input");
+    const displayEl = document.getElementById("calculated_pot_display");
+    const players = playersEl && playersEl.value ? parseInt(playersEl.value, 10) : 0;
+    const fee = feeEl && feeEl.value ? parseInt(feeEl.value, 10) : 50;
+    const total = (isNaN(players) ? 0 : players) * (isNaN(fee) ? 50 : fee);
+    if (displayEl) {
+        displayEl.textContent = "R" + total;
+    }
+}
+</script>
+{% endblock %}

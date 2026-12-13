@@ -188,6 +188,19 @@ def dashboard(request: Request):
             "format_type": g["format_type"],
         })
 
+    total_collected_purse = conn.execute(
+        "SELECT COALESCE(SUM(amount_collected), 0) AS total FROM game_collections"
+    ).fetchone()["total"]
+    total_spent_purse = conn.execute(
+        "SELECT COALESCE(SUM(amount), 0) AS total FROM club_expenses"
+    ).fetchone()["total"]
+    team_purse = total_collected_purse - total_spent_purse
+
+    latest_collection = conn.execute(
+        "SELECT game_date, amount_collected FROM game_collections ORDER BY game_date DESC, id DESC LIMIT 1"
+    ).fetchone()
+    last_game_purse = latest_collection["amount_collected"] if latest_collection else 0
+
     conn.close()
 
     return templates.TemplateResponse(
@@ -198,7 +211,8 @@ def dashboard(request: Request):
             "current_user": current_user,
             "total_games_played": total_games_played,
             "latest_game": latest_game,
-            "team_purse": 0,
+            "team_purse": team_purse,
+            "last_game_purse": last_game_purse,
             "upcoming_events": upcoming_events,
         },
     )
@@ -1337,3 +1351,200 @@ def handicap_overview(request: Request):
             "assigned_count": assigned_count,
         },
     )
+
+
+# --- CLUB FINANCE ROUTES ---
+
+@app.get("/finance")
+def finance_page(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    conn = get_db_connection()
+
+    # Auto-sync any game_points dates that don't yet have a game_collections entry (R50 per attended player)
+    unrecorded_dates = conn.execute(
+        """
+        SELECT
+            gp.game_date,
+            COUNT(CASE WHEN gp.attended = 1 THEN 1 END) AS attendees
+        FROM game_points gp
+        WHERE gp.game_date NOT IN (SELECT game_date FROM game_collections)
+        GROUP BY gp.game_date
+        ORDER BY gp.game_date ASC
+        """
+    ).fetchall()
+
+    for row in unrecorded_dates:
+        attendees = row["attendees"] or 0
+        collected = attendees * 50
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO game_collections (game_date, fee_per_player, players_paid, amount_collected, notes, recorded_by)
+            VALUES (?, 50, ?, ?, 'Auto-calculated from game attendance (R50/player)', 'System')
+            """,
+            (row["game_date"], attendees, collected),
+        )
+    if unrecorded_dates:
+        conn.commit()
+
+    collections = conn.execute(
+        "SELECT * FROM game_collections ORDER BY game_date DESC, id DESC"
+    ).fetchall()
+
+    expenses = conn.execute(
+        "SELECT * FROM club_expenses ORDER BY expense_date DESC, id DESC"
+    ).fetchall()
+
+    total_collected = sum(c["amount_collected"] for c in collections)
+    total_spent = sum(e["amount"] for e in expenses)
+    current_balance = total_collected - total_spent
+    last_game_collected = collections[0]["amount_collected"] if collections else 0
+
+    players = conn.execute("SELECT id, name FROM players ORDER BY name ASC").fetchall()
+
+    # Build chronological ledger entries with running balance
+    ledger_events = []
+    for c in collections:
+        ledger_events.append({
+            "sort_key": (c["game_date"], f"1-{c['id']:06d}"),
+            "date": c["game_date"],
+            "entry_type": "Collection",
+            "title": f"Game Day Collection ({c['players_paid']} paid @ R{c['fee_per_player']})",
+            "notes": c["notes"] or "",
+            "recorded_by": c["recorded_by"] or "Admin",
+            "credit": c["amount_collected"],
+            "debit": 0,
+            "ref_id": c["id"],
+            "players_paid": c["players_paid"],
+            "fee_per_player": c["fee_per_player"],
+        })
+
+    for e in expenses:
+        ledger_events.append({
+            "sort_key": (e["expense_date"], f"2-{e['id']:06d}"),
+            "date": e["expense_date"],
+            "entry_type": "Expense",
+            "title": f"{e['title']} [{e['category']}]",
+            "notes": e["notes"] or "",
+            "recorded_by": e["recorded_by"] or "Admin",
+            "credit": 0,
+            "debit": e["amount"],
+            "ref_id": e["id"],
+        })
+
+    ledger_events.sort(key=lambda x: x["sort_key"])
+    running = 0
+    for item in ledger_events:
+        running += item["credit"] - item["debit"]
+        item["running_balance"] = running
+
+    # Show most recent first for transparency
+    ledger_events.reverse()
+
+    conn.close()
+
+    return templates.TemplateResponse(
+        "finance.html",
+        {
+            "request": request,
+            "current_user": current_user,
+            "collections": collections,
+            "expenses": expenses,
+            "ledger_events": ledger_events,
+            "total_collected": total_collected,
+            "total_spent": total_spent,
+            "current_balance": current_balance,
+            "last_game_collected": last_game_collected,
+            "players": players,
+        },
+    )
+
+
+@app.post("/finance/collection/save")
+async def save_game_collection(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    game_date = (form_data.get("game_date") or "").strip()
+    fee_raw = (form_data.get("fee_per_player") or "50").strip()
+    players_paid_raw = (form_data.get("players_paid") or "0").strip()
+    notes = (form_data.get("notes") or "").strip() or None
+
+    fee_per_player = int(fee_raw) if fee_raw.isdigit() else 50
+    players_paid = int(players_paid_raw) if players_paid_raw.isdigit() else 0
+    amount_collected = fee_per_player * players_paid
+
+    if game_date:
+        conn = get_db_connection()
+        conn.execute(
+            """
+            INSERT INTO game_collections (game_date, fee_per_player, players_paid, amount_collected, notes, recorded_by)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(game_date) DO UPDATE SET
+                fee_per_player = excluded.fee_per_player,
+                players_paid = excluded.players_paid,
+                amount_collected = excluded.amount_collected,
+                notes = excluded.notes,
+                recorded_by = excluded.recorded_by
+            """,
+            (game_date, fee_per_player, players_paid, amount_collected, notes, current_user),
+        )
+        conn.commit()
+        conn.close()
+
+    return RedirectResponse(url="/finance", status_code=303)
+
+
+@app.post("/finance/collection/delete/{collection_id}")
+def delete_game_collection(collection_id: int):
+    conn = get_db_connection()
+    conn.execute("DELETE FROM game_collections WHERE id = ?", (collection_id,))
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/finance", status_code=303)
+
+
+@app.post("/finance/expense/add")
+async def add_club_expense(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    expense_date = (form_data.get("expense_date") or "").strip()
+    title = (form_data.get("title") or "").strip()
+    category = (form_data.get("category") or "Club Expense").strip()
+    amount_raw = (form_data.get("amount") or "0").strip()
+    notes = (form_data.get("notes") or "").strip() or None
+
+    try:
+        amount = int(round(float(amount_raw)))
+    except ValueError:
+        amount = 0
+
+    if expense_date and title and amount > 0:
+        conn = get_db_connection()
+        conn.execute(
+            """
+            INSERT INTO club_expenses (expense_date, title, category, amount, notes, recorded_by)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (expense_date, title, category, amount, notes, current_user),
+        )
+        conn.commit()
+        conn.close()
+
+    return RedirectResponse(url="/finance", status_code=303)
+
+
+@app.post("/finance/expense/delete/{expense_id}")
+def delete_club_expense(expense_id: int):
+    conn = get_db_connection()
+    conn.execute("DELETE FROM club_expenses WHERE id = ?", (expense_id,))
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/finance", status_code=303)
