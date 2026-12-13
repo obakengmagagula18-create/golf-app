@@ -107,45 +107,51 @@ def dashboard(request: Request):
     player_data = []
 
     for p in players:
-        rounds = conn.execute(
+        gp_rows = conn.execute(
             """
-            SELECT rounds.score_differential, rounds.adjusted_gross_score, tees.par
-            FROM rounds
-            JOIN tees ON rounds.tee_id = tees.id
-            WHERE rounds.player_id = ?
-            ORDER BY rounds.date_played DESC, rounds.id DESC
+            SELECT game_date, finish_position, points_earned, attended
+            FROM game_points
+            WHERE player_id = ?
+            ORDER BY game_date DESC
             """,
             (p["id"],),
         ).fetchall()
 
+        total_points = sum(r["points_earned"] for r in gp_rows)
+        games_attended = sum(1 for r in gp_rows if r["attended"] == 1)
+        last_points = gp_rows[0]["points_earned"] if gp_rows else 0
+
+        rounds = conn.execute(
+            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
+            (p["id"],),
+        ).fetchall()
         diffs = [r["score_differential"] for r in rounds]
         h_index = calculate_handicap_index(diffs)
-
-        accumulated_points = 0
-        for r in rounds:
-            accumulated_points += 2
-            if r["par"] and r["adjusted_gross_score"] < r["par"]:
-                accumulated_points += (r["par"] - r["adjusted_gross_score"])
 
         player_data.append({
             "id": p["id"],
             "name": p["name"],
-            "total_rounds": len(rounds),
+            "total_rounds": games_attended,
             "handicap_index": h_index if h_index is not None else "Unassigned",
             "h_index_sort": h_index if h_index is not None else 999.0,
-            "points": accumulated_points,
+            "points": total_points,
+            "last_points": last_points,
+            "trend": f"+{last_points}" if last_points > 0 else "— 0",
         })
 
-    player_data.sort(key=lambda x: (-x["points"], x["h_index_sort"], x["name"]))
+    player_data.sort(key=lambda x: (-x["points"], -x["total_rounds"], x["h_index_sort"], x["name"]))
 
-    total_games_played = conn.execute("SELECT COUNT(*) AS cnt FROM rounds").fetchone()["cnt"]
+    total_games_played = conn.execute(
+        "SELECT COUNT(DISTINCT game_date) AS cnt FROM game_points"
+    ).fetchone()["cnt"]
+
     latest_game = conn.execute(
         """
-        SELECT rounds.date_played, courses.course_name
-        FROM rounds
-        JOIN tees ON rounds.tee_id = tees.id
-        JOIN courses ON tees.course_id = courses.id
-        ORDER BY rounds.date_played DESC, rounds.id DESC
+        SELECT gp.game_date AS date_played, COALESCE(courses.course_name, 'Club Game') AS course_name
+        FROM game_points gp
+        LEFT JOIN tees ON gp.tee_id = tees.id
+        LEFT JOIN courses ON tees.course_id = courses.id
+        ORDER BY gp.game_date DESC
         LIMIT 1
         """
     ).fetchone()
@@ -163,6 +169,7 @@ def dashboard(request: Request):
             "team_purse": 0,
         },
     )
+
 
 @app.post("/players/add")
 def add_player(name: str = Form(...)):
