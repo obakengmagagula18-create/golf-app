@@ -339,9 +339,9 @@
     const firstName = {{ (current_user.split()[0] if current_user else 'Golfer')|tojson }};
     const hour = new Date().getHours();
     let period = "Good Evening";
-    if (hour >= 5 && hour < 12) {
+    if (hour >= 0 && hour < 12) {
         period = "Good Morning";
-    } else if (hour >= 12 && hour < 17) {
+    } else if (hour >= 12 && hour < 18) {
         period = "Good Afternoon";
     }
     const el = document.getElementById("time-greeting");
