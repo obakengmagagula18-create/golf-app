@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Header Banner -->
+<section class="relative text-white px-8 pt-7 pb-8 shadow-md overflow-hidden bg-[#0b3b1e]">
+    <div
+        class="absolute inset-0 bg-cover bg-center"
+        style="background-image: url('https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=1920&q=80');"
+    ></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0d1f16]/95 via-[#0b3b1e]/88 to-[#0d1f16]/85"></div>
+
+    <div class="relative z-10 max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-emerald-200 bg-[#0d1f16]/80 border border-emerald-400/30 px-2.5 py-0.5 rounded mb-2 font-semibold">
+                WHS Handicap Index
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                Club Handicaps
+            </h1>
+            <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+                Click any player's name to view their rounds and handicap calculation audit trail.
+            </p>
+        </div>
+
+        <a
+            href="/audit"
+            class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition shrink-0 text-center"
+        >
+            Review Handicaps
+        </a>
+    </div>
+</section>
+
+<section class="max-w-6xl mx-auto px-8 py-8 space-y-7">
+
+    <!-- Summary Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Players</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">{{ members|length }}</div>
+        </div>
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-xs font-bold uppercase tracking-wider text-[#0e5a2c]">Active Handicap Index</div>
+            <div class="text-2xl font-extrabold text-[#0e5a2c] mt-1">{{ assigned_count }}</div>
+        </div>
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Unassigned</div>
+            <div class="text-2xl font-extrabold text-slate-700 mt-1">{{ members|length - assigned_count }}</div>
+        </div>
+    </div>
+
+    <!-- All Players & Current Handicap Table -->
+    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
+            <div class="font-bold text-base flex items-center gap-2">
+                <span>🏌️</span>
+                <span>Player Handicap Directory</span>
+            </div>
+            <a
+                href="/audit"
+                class="text-xs font-bold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition"
+            >
+                Review Handicaps &rarr;
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                        <th class="py-3 px-5">Player Name</th>
+                        <th class="py-3 px-4 text-center">Current Handicap</th>
+                        <th class="py-3 px-4 text-center">Rounds Logged</th>
+                        <th class="py-3 px-4 text-center">Lowest Used</th>
+                        <th class="py-3 px-4 text-center">Last Round</th>
+                        <th class="py-3 px-5 text-right">Audit</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for m in members %}
+                    <tr class="hover:bg-emerald-50/40 transition">
+                        <td class="py-3.5 px-5 font-bold text-slate-900">
+                            <a href="/players/{{ m.id }}" class="text-[#0e5a2c] hover:underline">
+                                {{ m.name }}
+                            </a>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            {% if m.handicap_index != 'Unassigned' %}
+                            <span class="inline-block bg-emerald-100 text-[#0e5a2c] font-extrabold px-3 py-1 rounded-full text-sm">
+                                {{ m.handicap_index }}
+                            </span>
+                            {% else %}
+                            <span class="inline-block bg-slate-100 text-slate-500 font-semibold px-3 py-1 rounded-full text-xs">
+                                Unassigned
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-center text-slate-700 font-medium">{{ m.total_rounds }}</td>
+                        <td class="py-3.5 px-4 text-center text-slate-600 text-xs">
+                            {% if m.total_rounds > 0 %}Lowest {{ m.lowest_count }}{% else %}—{% endif %}
+                        </td>
+                        <td class="py-3.5 px-4 text-center text-slate-500 text-xs">{{ m.latest_date }}</td>
+                        <td class="py-3.5 px-5 text-right">
+                            <a href="/audit/{{ m.id }}" class="text-xs font-bold text-[#0e5a2c] hover:underline">
+                                Audit &rarr;
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="py-10 px-4 text-center text-slate-400 text-sm">
+                            No players found. Add players on the Dashboard or Membership page.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+{% endblock %}

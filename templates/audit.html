@@ -2,43 +2,52 @@
 {% block content %}
 
 <div class="mb-6">
-    <a href="/audit" class="text-sm font-medium text-slate-500 hover:text-slate-800">&larr; Back to Auditor Roster</a>
+    <a href="/audit" class="text-sm font-medium text-slate-500 hover:text-[#14532d] transition">&larr; Back to Auditor Roster</a>
 </div>
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center">
+<div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-6 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center">
     <div>
-        <h1 class="text-2xl font-bold text-slate-800">{{ player.name }} - Performance Audit</h1>
-        <p class="text-xs text-slate-500 mt-1">Comparing local rounds ({{ local_count }}) vs. external benchmark ({{ ext_count }})</p>
+        <h1 class="text-2xl font-bold text-slate-900">{{ player.name }}</h1>
+        <p class="text-xs text-slate-500 mt-1">
+            {% if player.created_at %}Member since {{ player.created_at }} &bull; {% endif %}
+            Comparing local rounds ({{ local_count }}) vs. external benchmark ({{ ext_count }})
+        </p>
+    </div>
+    <div class="mt-4 md:mt-0 bg-emerald-50 border border-emerald-200 px-6 py-3 rounded-xl text-center">
+        <span class="text-xs uppercase font-bold text-[#0e5a2c] block">Current Handicap Index</span>
+        <span class="text-3xl font-extrabold text-[#14532d]">{{ handicap_index if handicap_index is defined else official_hi }}</span>
     </div>
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-    <!-- Official vs Re-imagined Index -->
-    <div class="bg-slate-50 border border-slate-200 p-5 rounded-xl text-center shadow-sm">
+    <!-- Official Local Index -->
+    <div class="bg-slate-50 border border-slate-200 p-5 rounded-2xl text-center shadow-sm">
         <span class="text-xs uppercase font-bold text-slate-500 block mb-1">Official Local Index</span>
         <span class="text-3xl font-extrabold text-slate-800">{{ official_hi }}</span>
     </div>
 
-    <div class="bg-indigo-50 border border-indigo-200 p-5 rounded-xl text-center shadow-sm relative overflow-hidden">
-        <div class="absolute top-0 w-full h-1 bg-indigo-500 left-0"></div>
-        <span class="text-xs uppercase font-bold text-indigo-700 block mb-1">Adjusted Index</span>
-        <span class="text-3xl font-extrabold text-indigo-900">{{ reimagined_hi }}</span>
-        <p class="text-[10px] text-indigo-600 mt-2 uppercase font-semibold">{% if player.hna_handicap is not none %}Uses HNA Direct Handicap{% else %}Uses local & external logs{% endif %}</p>
+    <!-- Adjusted Index -->
+    <div class="bg-emerald-50/80 border border-emerald-200 p-5 rounded-2xl text-center shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 w-full h-1 bg-[#14532d] left-0"></div>
+        <span class="text-xs uppercase font-bold text-[#0e5a2c] block mb-1">Adjusted Index</span>
+        <span class="text-3xl font-extrabold text-[#14532d]">{{ reimagined_hi }}</span>
+        <p class="text-[10px] text-[#0e5a2c] mt-2 uppercase font-semibold">
+            {% if player.hna_handicap is not none %}Uses HNA Direct Handicap{% else %}Uses local &amp; external logs{% endif %}
+        </p>
     </div>
 
-    <!-- The Sandbagger Metric -->
-    <div class="p-5 rounded-xl text-center shadow-sm relative overflow-hidden {% if variance_pct > 15 %}bg-red-50 border border-red-200{% elif variance_pct < -15 %}bg-emerald-50 border border-emerald-200{% else %}bg-slate-50 border border-slate-200{% endif %}">
-        
+    <!-- Variance Metric -->
+    <div class="p-5 rounded-2xl text-center shadow-sm relative overflow-hidden {% if variance_pct > 15 %}bg-red-50 border border-red-200{% elif variance_pct < -15 %}bg-emerald-50 border border-emerald-200{% else %}bg-slate-50 border border-slate-200{% endif %}">
         {% if variance_pct > 15 %}
             <div class="absolute top-0 w-full h-1 bg-red-600 left-0"></div>
             <span class="text-xs uppercase font-bold text-red-700 block mb-1">Variance Alert</span>
             <span class="text-3xl font-extrabold text-red-700">+{{ variance_pct }}%</span>
             <p class="text-[10px] text-red-600 mt-2 font-bold uppercase">Plays significantly worse locally</p>
         {% elif variance_pct < -15 %}
-            <div class="absolute top-0 w-full h-1 bg-emerald-600 left-0"></div>
-            <span class="text-xs uppercase font-bold text-emerald-700 block mb-1">Variance Metric</span>
-            <span class="text-3xl font-extrabold text-emerald-700">{{ variance_pct }}%</span>
-            <p class="text-[10px] text-emerald-600 mt-2 font-bold uppercase">Plays significantly better locally</p>
+            <div class="absolute top-0 w-full h-1 bg-[#0e5a2c] left-0"></div>
+            <span class="text-xs uppercase font-bold text-[#0e5a2c] block mb-1">Variance Metric</span>
+            <span class="text-3xl font-extrabold text-[#14532d]">{{ variance_pct }}%</span>
+            <p class="text-[10px] text-[#0e5a2c] mt-2 font-bold uppercase">Plays significantly better locally</p>
         {% else %}
             <span class="text-xs uppercase font-bold text-slate-500 block mb-1">Variance Metric</span>
             <span class="text-3xl font-extrabold text-slate-700">{% if variance_pct > 0 %}+{% endif %}{{ variance_pct }}%</span>
@@ -48,14 +57,13 @@
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-    
     <!-- True Playing Handicap Projector -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-        <h2 class="text-lg font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">True Playing Handicap Projection</h2>
+    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">True Playing Handicap Projection</h2>
         <p class="text-sm text-slate-600 mb-4">Select a course to see what their Playing Handicap <b>should</b> be right now if their external benchmark was factored into the local system.</p>
         
         <form method="GET" action="/audit/{{ player.id }}" class="flex gap-2 mb-6">
-            <select name="tee_id" class="flex-1 rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+            <select name="tee_id" class="flex-1 rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
                 <option value="">-- Select Course/Tee --</option>
                 {% for course in courses %}
                     <option value="{{ course.id }}" {% if selected_tee_id|string == course.id|string %}selected{% endif %}>
@@ -63,32 +71,32 @@
                     </option>
                 {% endfor %}
             </select>
-            <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-semibold shadow-sm">Calculate</button>
+            <button type="submit" class="bg-[#14532d] text-white px-4 py-2 rounded-lg hover:bg-[#0e5a2c] transition text-sm font-semibold shadow-sm">Calculate</button>
         </form>
 
         {% if playing_handicap != None %}
-            <div class="bg-indigo-50 p-4 border border-indigo-200 rounded-lg text-center">
-                <p class="text-sm text-indigo-800 font-medium">{{ selected_tee.course_name }} ({{ selected_tee.tee_name }})</p>
-                <p class="text-xs text-indigo-600 mt-1 uppercase tracking-wider font-bold">100% True Playing Handicap</p>
-                <p class="text-5xl font-black text-indigo-900 mt-2">{{ playing_handicap }}</p>
+            <div class="bg-emerald-50 p-4 border border-emerald-200 rounded-xl text-center">
+                <p class="text-sm text-[#14532d] font-medium">{{ selected_tee.course_name }} ({{ selected_tee.tee_name }})</p>
+                <p class="text-xs text-[#0e5a2c] mt-1 uppercase tracking-wider font-bold">100% True Playing Handicap</p>
+                <p class="text-5xl font-black text-[#14532d] mt-2">{{ playing_handicap }}</p>
             </div>
         {% endif %}
     </div>
 
     <!-- Official HNA Handicap Direct Input -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-        <h2 class="text-lg font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Official HNA Handicap Input</h2>
+    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Official HNA Handicap Input</h2>
         <p class="text-sm text-slate-600 mb-4">If the player has an official HNA handicap, enter it here. This instantly overrides individual external score logs for variance metrics.</p>
         
         <form method="POST" action="/audit/{{ player.id }}/hna">
             <div class="mb-4">
                 <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Official HNA Handicap Index</label>
-                <input type="number" step="0.1" name="hna_handicap" value="{% if player.hna_handicap is not none %}{{ player.hna_handicap }}{% endif %}" placeholder="e.g. 4.2" class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+                <input type="number" step="0.1" name="hna_handicap" value="{% if player.hna_handicap is not none %}{{ player.hna_handicap }}{% endif %}" placeholder="e.g. 4.2" class="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
             </div>
             <div class="flex gap-2">
-                <button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2 rounded-md hover:bg-indigo-700 transition text-sm">Save HNA Handicap</button>
+                <button type="submit" class="flex-1 bg-[#14532d] text-white font-bold py-2 rounded-lg hover:bg-[#0e5a2c] transition text-sm">Save HNA Handicap</button>
                 {% if player.hna_handicap is not none %}
-                <button type="submit" formaction="/audit/{{ player.id }}/hna" onclick="document.querySelector('input[name=hna_handicap]').value='';" class="bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-md hover:bg-slate-300 transition text-sm">Clear</button>
+                <button type="submit" formaction="/audit/{{ player.id }}/hna" onclick="document.querySelector('input[name=hna_handicap]').value='';" class="bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-lg hover:bg-slate-300 transition text-sm">Clear</button>
                 {% endif %}
             </div>
         </form>
@@ -96,41 +104,41 @@
 </div>
 
 <!-- External Score Input (For players without HNA) -->
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
-    <h2 class="text-lg font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Log Individual External Scores (Fallback)</h2>
+<div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-6 mb-8">
+    <h2 class="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Log Individual External Scores (Fallback)</h2>
     <p class="text-sm text-slate-600 mb-4">Use this ledger for players who do not have a direct HNA handicap index. <b>Ignored if an official HNA Handicap is entered above.</b></p>
     
     <form method="POST" action="/audit/{{ player.id }}/add">
         <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Date Played</label>
-                <input type="date" name="date_played" required class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+                <input type="date" name="date_played" required class="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Course Name</label>
-                <input type="text" name="course_name" required placeholder="e.g. Royal Cape" class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+                <input type="text" name="course_name" required placeholder="e.g. Royal Cape" class="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gross Score</label>
-                <input type="number" name="gross_score" required class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+                <input type="number" name="gross_score" required class="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Course Rating</label>
-                <input type="number" step="0.1" name="course_rating" required class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+                <input type="number" step="0.1" name="course_rating" required class="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Slope Rating</label>
-                <input type="number" name="slope_rating" required class="w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-black">
+                <input type="number" name="slope_rating" required class="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#14532d] focus:ring-[#14532d] sm:text-sm text-black">
             </div>
         </div>
-        <button type="submit" class="w-full bg-slate-800 text-white font-bold py-2 rounded-md hover:bg-slate-900 transition text-sm">Add External Log</button>
+        <button type="submit" class="w-full bg-[#14532d] text-white font-bold py-2.5 rounded-lg hover:bg-[#0e5a2c] transition text-sm">Add External Log</button>
     </form>
 </div>
 
 <!-- External Round Ledger -->
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+<div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
     <div class="bg-slate-50 border-b border-slate-200 px-6 py-4">
-        <h2 class="text-md font-bold text-slate-800">External Logs History</h2>
+        <h2 class="text-md font-bold text-slate-900">External Logs History</h2>
     </div>
     
     {% if ext_rounds %}
@@ -152,7 +160,7 @@
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{{ r.course_name }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">{{ r.gross_score }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{{ r.course_rating }} / {{ r.slope_rating }}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-indigo-600">{{ r.score_differential|round(1) }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-[#14532d]">{{ r.score_differential|round(1) }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
                     <form method="POST" action="/audit/delete/{{ r.id }}?player_id={{ player.id }}" class="inline" onsubmit="return confirm('Delete this record?');">
                         <button type="submit" class="text-red-500 hover:text-red-700 font-semibold">Delete</button>

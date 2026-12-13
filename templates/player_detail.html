@@ -1,45 +1,45 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center">
+<div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-6 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center">
     <div>
-        <h1 class="text-2xl font-bold text-slate-800">{{ player.name }}</h1>
-        <p class="text-xs text-slate-500">Member since {{ player.created_at }}</p>
+        <h1 class="text-2xl font-bold text-slate-900">{{ player.name }}</h1>
+        <p class="text-xs text-slate-500 mt-1">Member since {{ player.created_at or 'Season Start' }}</p>
     </div>
     <div class="mt-4 md:mt-0 bg-emerald-50 border border-emerald-200 px-6 py-3 rounded-xl text-center">
-        <span class="text-xs uppercase font-semibold text-emerald-800 block">Current Handicap Index</span>
-        <span class="text-3xl font-extrabold text-emerald-700">{{ handicap_index }}</span>
+        <span class="text-xs uppercase font-bold text-[#0e5a2c] block">Current Handicap Index</span>
+        <span class="text-3xl font-extrabold text-[#14532d]">{{ handicap_index }}</span>
     </div>
 </div>
 
 {% if unplayed_games %}
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
+<div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 p-6 mb-8">
     <div class="border-b border-slate-100 pb-3 mb-4">
-        <h2 class="text-lg font-bold text-slate-800">Batch Score Entry for Unrecorded Past Games</h2>
-        <p class="text-xs text-slate-500">Below are registered dates/courses played by other players. Enter scores directly for {{ player.name }} across multiple dates at once.</p>
+        <h2 class="text-lg font-bold text-slate-900">Batch Score Entry for Unrecorded Past Games</h2>
+        <p class="text-xs text-slate-500 mt-1">Below are registered dates/courses played by other players. Enter scores directly for {{ player.name }} across multiple dates at once.</p>
     </div>
     <form action="/players/{{ player.id }}/batch-rounds" method="POST" class="space-y-4">
         <div class="space-y-3 max-h-80 overflow-y-auto pr-2">
             {% for g in unplayed_games %}
-            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div>
                     <span class="font-bold text-slate-800 text-sm block">{{ g.date_played }}</span>
                     <span class="text-xs text-slate-600">{{ g.course_name }} ({{ g.tee_name }})</span>
                 </div>
                 <div class="w-32 flex items-center gap-2">
                     <input type="hidden" name="game_keys" value="{{ g.date_played }}::{{ g.tee_id }}">
-                    <input type="number" name="score_{{ g.date_played }}::{{ g.tee_id }}" placeholder="Gross Score" min="50" max="150" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-center">
+                    <input type="number" name="score_{{ g.date_played }}::{{ g.tee_id }}" placeholder="Gross Score" min="50" max="150" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-center text-slate-900 focus:outline-none focus:border-[#14532d] focus:ring-1 focus:ring-[#14532d]">
                 </div>
             </div>
             {% endfor %}
         </div>
-        <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-medium px-6 py-2 rounded-lg text-sm transition">Save Batch Scores</button>
+        <button type="submit" class="bg-[#14532d] hover:bg-[#0e5a2c] text-white font-semibold px-6 py-2 rounded-lg text-sm transition shadow-sm">Save Batch Scores</button>
     </form>
 </div>
 {% endif %}
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
-        <h2 class="text-lg font-bold text-slate-700">Recent Rounds & Calculation Audit Trail</h2>
+<div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <h2 class="text-lg font-bold text-slate-900">Recent Rounds &amp; Calculation Audit Trail</h2>
         <span class="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-600 font-medium">Total Rounds Stored: {{ total_rounds }} (Using lowest {{ lowest_count }})</span>
     </div>
     <div class="overflow-x-auto">
@@ -62,16 +62,16 @@
                     <td class="px-6 py-4 text-slate-600">{{ item.round.course_name }} ({{ item.round.tee_name }})</td>
                     <td class="px-6 py-4 text-center font-semibold text-slate-700">{{ item.round.gross_score }}</td>
                     <td class="px-6 py-4 text-center font-semibold text-slate-700">{{ item.round.adjusted_gross_score }}</td>
-                    <td class="px-6 py-4 text-center font-bold text-emerald-700">{{ item.round.score_differential }}</td>
+                    <td class="px-6 py-4 text-center font-bold text-[#14532d]">{{ item.round.score_differential }}</td>
                     <td class="px-6 py-4 text-center">
                         {% if item.is_used %}
-                        <span class="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-bold">Yes</span>
+                        <span class="bg-emerald-100 text-[#14532d] text-xs px-2.5 py-1 rounded-full font-bold">Yes</span>
                         {% else %}
                         <span class="text-slate-400 text-xs font-medium">No</span>
                         {% endif %}
                     </td>
                     <td class="px-6 py-4 text-right flex justify-end gap-3 items-center">
-                        <button onclick="editRound({{ item.round.id }}, {{ item.round.gross_score }}, {{ item.round.adjusted_gross_score }})" class="text-blue-600 hover:text-blue-800 font-semibold">Edit</button>
+                        <button type="button" onclick="editRound({{ item.round.id }}, {{ item.round.gross_score }}, {{ item.round.adjusted_gross_score }})" class="text-[#0e5a2c] hover:text-[#14532d] font-semibold">Edit</button>
                         <form action="/round/delete/{{ item.round.id }}" method="POST" onsubmit="return confirm('Delete this score? It will instantly change their handicap.');" class="inline">
                             <button type="submit" class="text-red-600 hover:text-red-800 font-semibold">Delete</button>
                         </form>
