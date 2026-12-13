@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Header Banner -->
+<section class="relative text-white px-8 pt-7 pb-8 shadow-md overflow-hidden bg-[#0b3b1e]">
+    <div
+        class="absolute inset-0 bg-cover bg-center"
+        style="background-image: url('https://images.unsplash.com/photo-1535131749006-b7f58c99034b?auto=format&fit=crop&w=1920&q=80');"
+    ></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0d1f16]/95 via-[#0b3b1e]/88 to-[#0d1f16]/85"></div>
+
+    <div class="relative z-10 max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-emerald-200 bg-[#0d1f16]/80 border border-emerald-400/30 px-2.5 py-0.5 rounded mb-2 font-semibold">
+                Season Fixture Schedule
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                BIG Club Calendar
+            </h1>
+            <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+                Schedule, update, or remove club games, tee times, and venues.
+            </p>
+        </div>
+
+        <button
+            type="button"
+            onclick="toggleAddGamePanel()"
+            class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition cursor-pointer shrink-0"
+        >
+            + Schedule New Game
+        </button>
+    </div>
+</section>
+
+<section class="max-w-6xl mx-auto px-8 py-8 space-y-7">
+
+    <!-- Add Game Form Panel (Collapsed by default) -->
+    <div id="add-game-panel" class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <div class="font-bold text-base">Schedule New Club Game</div>
+            <button
+                type="button"
+                onclick="toggleAddGamePanel(false)"
+                class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+            >
+                Cancel
+            </button>
+        </div>
+
+        <form action="/calendar/add" method="POST" class="p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Event / Game Title
+                    </label>
+                    <input
+                        type="text"
+                        name="title"
+                        placeholder="e.g. Monthly Medal"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Game Date
+                    </label>
+                    <input
+                        type="date"
+                        name="game_date"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Tee Time
+                    </label>
+                    <input
+                        type="time"
+                        name="tee_time"
+                        value="07:30"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Registered Course / Tee
+                    </label>
+                    <select
+                        name="tee_id"
+                        onchange="syncCourseName(this, 'add_course_name')"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                        <option value="" data-course="">-- Select Registered Course --</option>
+                        {% for t in tees %}
+                        <option value="{{ t.id }}" data-course="{{ t.course_name }}">
+                            {{ t.course_name }} ({{ t.tee_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Golf Course Name
+                    </label>
+                    <input
+                        type="text"
+                        name="course_name"
+                        id="add_course_name"
+                        placeholder="e.g. Waterkloof Golf Club"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Format
+                    </label>
+                    <input
+                        type="text"
+                        name="format_type"
+                        value="Medal / Stableford"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Notes (Optional)
+                </label>
+                <input
+                    type="text"
+                    name="notes"
+                    placeholder="Dress code, pairing details, or purse info..."
+                    class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                >
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <button
+                    type="button"
+                    onclick="toggleAddGamePanel(false)"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Save Game
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Edit Game Panel (Shown when ?edit_id= is active) -->
+    {% if game_to_edit %}
+    <div class="bg-white/95 rounded-2xl shadow-sm border-2 border-[#0e5a2c]/40 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <div class="font-bold text-base">Edit Game: {{ game_to_edit.title }}</div>
+            <a
+                href="/calendar"
+                class="text-xs font-semibold bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 rounded-lg transition"
+            >
+                Cancel
+            </a>
+        </div>
+
+        <form action="/calendar/edit/{{ game_to_edit.id }}" method="POST" class="p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Event / Game Title
+                    </label>
+                    <input
+                        type="text"
+                        name="title"
+                        value="{{ game_to_edit.title }}"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Game Date
+                    </label>
+                    <input
+                        type="date"
+                        name="game_date"
+                        value="{{ game_to_edit.game_date }}"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Tee Time
+                    </label>
+                    <input
+                        type="time"
+                        name="tee_time"
+                        value="{{ game_to_edit.tee_time }}"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Registered Course / Tee
+                    </label>
+                    <select
+                        name="tee_id"
+                        onchange="syncCourseName(this, 'edit_course_name')"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                        <option value="" data-course="">-- Select Registered Course --</option>
+                        {% for t in tees %}
+                        <option
+                            value="{{ t.id }}"
+                            data-course="{{ t.course_name }}"
+                            {% if game_to_edit.tee_id and game_to_edit.tee_id == t.id %}selected{% endif %}
+                        >
+                            {{ t.course_name }} ({{ t.tee_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Golf Course Name
+                    </label>
+                    <input
+                        type="text"
+                        name="course_name"
+                        id="edit_course_name"
+                        value="{{ game_to_edit.course_name }}"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Format
+                    </label>
+                    <input
+                        type="text"
+                        name="format_type"
+                        value="{{ game_to_edit.format_type }}"
+                        class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                    >
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Notes (Optional)
+                </label>
+                <input
+                    type="text"
+                    name="notes"
+                    value="{{ game_to_edit.notes or '' }}"
+                    class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                >
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <a
+                    href="/calendar"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-5 py-2.5 rounded-lg text-sm transition"
+                >
+                    Cancel
+                </a>
+                <button
+                    type="submit"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Update Game
+                </button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Scheduled Club Games List -->
+    <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <div class="font-bold text-base flex items-center gap-2">
+                <span>📅</span>
+                <span>Scheduled Club Games</span>
+            </div>
+            <span class="text-xs text-emerald-200">{{ games|length }} Scheduled</span>
+        </div>
+
+        <div class="divide-y divide-slate-200/80">
+            {% for g in games %}
+            <div class="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/90 transition">
+                <div class="flex items-start gap-4 min-w-0">
+                    <div class="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ g.game_date[:7] }}</span>
+                        <span class="text-lg font-extrabold text-slate-900 leading-none mt-1">{{ g.game_date[8:10] }}</span>
+                    </div>
+                    <div class="space-y-1 min-w-0">
+                        <div class="font-bold text-slate-900 text-base">{{ g.title }}</div>
+                        <div class="text-xs text-slate-600 font-medium">
+                            {{ g.game_date }} &bull; {{ g.tee_time }} | {{ g.course_name }}{% if g.tee_name %} ({{ g.tee_name }}){% endif %}
+                        </div>
+                        <div class="text-xs text-emerald-800 font-semibold">Format: {{ g.format_type }}</div>
+                        {% if g.notes %}
+                        <div class="text-xs text-slate-500">{{ g.notes }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                    <a
+                        href="/calendar?edit_id={{ g.id }}"
+                        class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg transition"
+                    >
+                        Edit
+                    </a>
+                    <form
+                        action="/calendar/delete/{{ g.id }}"
+                        method="POST"
+                        onsubmit="return confirm('Delete this scheduled game?');"
+                    >
+                        <button
+                            type="submit"
+                            class="text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3.5 py-2 rounded-lg transition cursor-pointer"
+                        >
+                            Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+            <div class="px-6 py-10 text-center text-slate-400 text-sm">
+                No club games scheduled yet. Click "+ Schedule New Game" above to add your first game.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</section>
+
+<script>
+function toggleAddGamePanel(forceState) {
+    const panel = document.getElementById("add-game-panel");
+    if (!panel) return;
+    if (typeof forceState === "boolean") {
+        panel.classList.toggle("hidden", !forceState);
+    } else {
+        panel.classList.toggle("hidden");
+    }
+    if (!panel.classList.contains("hidden")) {
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+}
+
+function syncCourseName(selectEl, inputId) {
+    const selected = selectEl.options[selectEl.selectedIndex];
+    const courseName = selected ? selected.getAttribute("data-course") : "";
+    const inputEl = document.getElementById(inputId);
+    if (inputEl && courseName) {
+        inputEl.value = courseName;
+    }
+}
+</script>
+{% endblock %}

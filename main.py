@@ -907,3 +907,155 @@ async def record_game_leaderboard(request: Request):
             "edit_entries": edit_entries,
         },
     )
+
+# --- CLUB CALENDAR ROUTES ---
+
+@app.get("/calendar")
+def calendar_page(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    edit_id_raw = (request.query_params.get("edit_id") or "").strip()
+    edit_id = int(edit_id_raw) if edit_id_raw.isdigit() else None
+
+    conn = get_db_connection()
+    games = conn.execute(
+        """
+        SELECT cg.*, tees.tee_name
+        FROM club_games cg
+        LEFT JOIN tees ON cg.tee_id = tees.id
+        ORDER BY cg.game_date ASC, cg.tee_time ASC
+        """
+    ).fetchall()
+
+    tees = conn.execute(
+        """
+        SELECT tees.id, courses.course_name, tees.tee_name
+        FROM tees JOIN courses ON tees.course_id = courses.id
+        ORDER BY courses.course_name, tees.tee_name
+        """
+    ).fetchall()
+
+    game_to_edit = None
+    if edit_id is not None:
+        game_to_edit = conn.execute(
+            "SELECT * FROM club_games WHERE id = ?", (edit_id,)
+        ).fetchone()
+
+    conn.close()
+
+    return templates.TemplateResponse(
+        "calendar.html",
+        {
+            "request": request,
+            "current_user": current_user,
+            "games": games,
+            "tees": tees,
+            "game_to_edit": game_to_edit,
+        },
+    )
+
+
+@app.post("/calendar/add")
+async def add_club_game(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    title = (form_data.get("title") or "").strip()
+    game_date = (form_data.get("game_date") or "").strip()
+    tee_time = (form_data.get("tee_time") or "07:30").strip()
+    tee_id_raw = (form_data.get("tee_id") or "").strip()
+    tee_id = int(tee_id_raw) if tee_id_raw.isdigit() else None
+    course_name = (form_data.get("course_name") or "").strip()
+    format_type = (form_data.get("format_type") or "Medal / Stableford").strip()
+    notes = (form_data.get("notes") or "").strip()
+
+    conn = get_db_connection()
+    if tee_id is not None and not course_name:
+        tee_row = conn.execute(
+            """
+            SELECT courses.course_name
+            FROM tees JOIN courses ON tees.course_id = courses.id
+            WHERE tees.id = ?
+            """,
+            (tee_id,),
+        ).fetchone()
+        if tee_row:
+            course_name = tee_row["course_name"]
+
+    if not course_name:
+        course_name = "Club Course"
+    if not title:
+        title = f"{course_name} Club Game"
+
+    if title and game_date:
+        conn.execute(
+            """
+            INSERT INTO club_games (title, game_date, tee_time, course_name, tee_id, format_type, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (title, game_date, tee_time, course_name, tee_id, format_type, notes),
+        )
+        conn.commit()
+    conn.close()
+    return RedirectResponse(url="/calendar", status_code=303)
+
+
+@app.post("/calendar/edit/{game_id}")
+async def edit_club_game(game_id: int, request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    form_data = await request.form()
+    title = (form_data.get("title") or "").strip()
+    game_date = (form_data.get("game_date") or "").strip()
+    tee_time = (form_data.get("tee_time") or "07:30").strip()
+    tee_id_raw = (form_data.get("tee_id") or "").strip()
+    tee_id = int(tee_id_raw) if tee_id_raw.isdigit() else None
+    course_name = (form_data.get("course_name") or "").strip()
+    format_type = (form_data.get("format_type") or "Medal / Stableford").strip()
+    notes = (form_data.get("notes") or "").strip()
+
+    conn = get_db_connection()
+    if tee_id is not None and not course_name:
+        tee_row = conn.execute(
+            """
+            SELECT courses.course_name
+            FROM tees JOIN courses ON tees.course_id = courses.id
+            WHERE tees.id = ?
+            """,
+            (tee_id,),
+        ).fetchone()
+        if tee_row:
+            course_name = tee_row["course_name"]
+
+    if not course_name:
+        course_name = "Club Course"
+    if not title:
+        title = f"{course_name} Club Game"
+
+    if title and game_date:
+        conn.execute(
+            """
+            UPDATE club_games
+            SET title = ?, game_date = ?, tee_time = ?, course_name = ?, tee_id = ?, format_type = ?, notes = ?
+            WHERE id = ?
+            """,
+            (title, game_date, tee_time, course_name, tee_id, format_type, notes, game_id),
+        )
+        conn.commit()
+    conn.close()
+    return RedirectResponse(url="/calendar", status_code=303)
+
+
+@app.post("/calendar/delete/{game_id}")
+def delete_club_game(game_id: int):
+    conn = get_db_connection()
+    conn.execute("DELETE FROM club_games WHERE id = ?", (game_id,))
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/calendar", status_code=303)

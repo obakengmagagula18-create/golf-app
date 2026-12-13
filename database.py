@@ -103,6 +103,19 @@ def init_db():
         FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
     )
     ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS club_games (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            game_date TEXT NOT NULL,
+            tee_time TEXT NOT NULL,
+            course_name TEXT NOT NULL,
+            tee_id INTEGER,
+            format_type TEXT NOT NULL DEFAULT 'Medal / Stableford',
+            notes TEXT,
+            FOREIGN KEY (tee_id) REFERENCES tees (id) ON DELETE SET NULL
+        )
+        ''')
     conn.commit()
     conn.close()
 

@@ -35,7 +35,7 @@
                 <a href="/leaderboard" class="px-4 py-2 rounded-md hover:bg-white/10 transition {% if request.url.path.startswith('/leaderboard') %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
                     Leaderboard
                 </a>
-                <a href="/gameday" class="px-4 py-2 rounded-md hover:bg-white/10 transition">
+                <a href="/calendar" class="px-4 py-2 rounded-md hover:bg-white/10 transition {% if request.url.path.startswith('/calendar') %}bg-white/15 text-emerald-300 font-semibold{% endif %}">
                     Calendar
                 </a>
                 <a href="/#leaderboard-section" class="px-4 py-2 rounded-md hover:bg-white/10 transition">
