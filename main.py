@@ -521,44 +521,14 @@ def gameday(request: Request):
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
 
+    selected_tee_id = request.query_params.get("tee_id")
+    raw_allowance = request.query_params.get("allowance", "100")
+    try:
+        allowance = float(raw_allowance)
+    except ValueError:
+        allowance = 100.0
+
     conn = get_db_connection()
-    saved_plan = conn.execute("SELECT * FROM gameday_plans WHERE id = 1").fetchone()
-
-    # Allow query overrides when user changes course/allowance via GET, otherwise load saved plan
-    q_tee = request.query_params.get("tee_id")
-    q_allowance = request.query_params.get("allowance")
-
-    if q_tee and q_tee.isdigit():
-        selected_tee_id = int(q_tee)
-    elif saved_plan and saved_plan["tee_id"]:
-        selected_tee_id = saved_plan["tee_id"]
-    else:
-        selected_tee_id = None
-
-    if q_allowance and q_allowance.isdigit():
-        allowance = int(q_allowance)
-    elif saved_plan and saved_plan["allowance"] is not None:
-        allowance = int(saved_plan["allowance"])
-    else:
-        allowance = 95
-
-    game_date = (saved_plan["game_date"] if saved_plan and saved_plan["game_date"] else "")
-    first_tee_time = (saved_plan["first_tee_time"] if saved_plan and saved_plan["first_tee_time"] else "07:30")
-    tee_interval_mins = int(saved_plan["tee_interval_mins"]) if saved_plan and saved_plan["tee_interval_mins"] else 10
-    game_format = (saved_plan["game_format"] if saved_plan and saved_plan["game_format"] else "Individual Stableford")
-    scoring_notes = (saved_plan["scoring_notes"] if saved_plan and saved_plan["scoring_notes"] else FORMAT_GUIDES.get(game_format, {}).get("summary", ""))
-    ntp_holes = (saved_plan["ntp_holes"] if saved_plan and saved_plan["ntp_holes"] else "All Par 3s (Holes 4, 8, 12, 16)")
-    longest_drive_hole = (saved_plan["longest_drive_hole"] if saved_plan and saved_plan["longest_drive_hole"] else "Hole 18 (Par 5 — must finish on fairway)")
-    side_contests = (saved_plan["side_contests"] if saved_plan and saved_plan["side_contests"] else "2-Club Pool & Birdie Pot | R50 Club Game Fee due before tee-off")
-    club_announcements = (saved_plan["club_announcements"] if saved_plan and saved_plan["club_announcements"] else "Arrive 30 mins before tee time. Ready golf on all holes; pick up once out of Stableford points.")
-
-    saved_roster = {}
-    if saved_plan and saved_plan["roster_json"]:
-        try:
-            saved_roster = json.loads(saved_plan["roster_json"])
-        except Exception:
-            saved_roster = {}
-
     courses = conn.execute("""
         SELECT tees.id, courses.course_name, tees.tee_name, tees.slope_rating, tees.course_rating, tees.par
         FROM tees JOIN courses ON tees.course_id = courses.id
@@ -566,17 +536,19 @@ def gameday(request: Request):
     """).fetchall()
 
     selected_tee = None
-    if selected_tee_id:
+    if selected_tee_id and selected_tee_id.isdigit():
+        tee_id_int = int(selected_tee_id)
         selected_tee = conn.execute(
             "SELECT tees.*, courses.course_name FROM tees JOIN courses ON tees.course_id = courses.id WHERE tees.id = ?",
-            (selected_tee_id,),
+            (tee_id_int,),
         ).fetchone()
+    else:
+        selected_tee_id = None
 
-    # Load active members (or all players if status column isn't filtering)
     players = conn.execute("SELECT * FROM players ORDER BY name ASC").fetchall()
-    player_rows = []
+    player_handicaps = []
 
-    for idx, p in enumerate(players):
+    for p in players:
         rounds = conn.execute(
             "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
             (p["id"],),
@@ -585,69 +557,24 @@ def gameday(request: Request):
         h_index = calculate_handicap_index(diffs)
 
         if selected_tee and h_index is not None:
-            ch = calculate_course_handicap(h_index, selected_tee["slope_rating"], selected_tee["course_rating"], selected_tee["par"])
+            ch = calculate_course_handicap(
+                h_index,
+                selected_tee["slope_rating"],
+                selected_tee["course_rating"],
+                selected_tee["par"],
+            )
             ph = calculate_playing_handicap(ch, allowance)
         else:
             ch = "N/A"
             ph = "N/A"
 
-        p_key = str(p["id"])
-        p_cfg = saved_roster.get(p_key, {})
-        playing = p_cfg.get("playing", True)
-        transport = p_cfg.get("transport", "Cart")  # "Cart" or "Walk"
-        group_num = int(p_cfg.get("group", (idx // 4) + 1))
-
-        player_rows.append({
+        player_handicaps.append({
             "id": p["id"],
             "name": p["name"],
             "handicap_index": h_index if h_index is not None else "Unassigned",
             "course_handicap": ch,
             "playing_handicap": ph,
-            "playing": playing,
-            "transport": transport,
-            "group": group_num,
         })
-
-    # Build grouped fourballs for the Player Communication Sheet
-    groups_map = {}
-    for pr in player_rows:
-        if not pr["playing"]:
-            continue
-        g = pr["group"]
-        groups_map.setdefault(g, []).append(pr)
-
-    fourballs = []
-    for g_idx, g_num in enumerate(sorted(groups_map.keys())):
-        members_in_group = groups_map[g_num]
-        # Sort cart riders first so cart partners appear side-by-side
-        members_in_group.sort(key=lambda m: (0 if m["transport"] == "Cart" else 1, m["name"]))
-        cart_riders = [m["name"] for m in members_in_group if m["transport"] == "Cart"]
-        walkers = [m["name"] for m in members_in_group if m["transport"] != "Cart"]
-        carts_needed = (len(cart_riders) + 1) // 2
-
-        # Pair cart riders into Cart 1, Cart 2
-        cart_pairs = []
-        for i in range(0, len(cart_riders), 2):
-            pair = cart_riders[i:i + 2]
-            cart_pairs.append(" & ".join(pair))
-
-        fourballs.append({
-            "group_num": g_num,
-            "tee_time": compute_tee_time(first_tee_time, g_idx, tee_interval_mins),
-            "players": members_in_group,
-            "carts_needed": carts_needed,
-            "cart_pairs": cart_pairs,
-            "walkers_count": len(walkers),
-        })
-
-    total_playing = sum(1 for pr in player_rows if pr["playing"])
-    total_cart_riders = sum(1 for pr in player_rows if pr["playing"] and pr["transport"] == "Cart")
-    total_walkers = total_playing - total_cart_riders
-    total_carts_needed = sum(fb["carts_needed"] for fb in fourballs)
-
-    upcoming_calendar = conn.execute(
-        "SELECT id, title, game_date, tee_time, course_name, tee_id, format_type FROM club_games ORDER BY game_date ASC"
-    ).fetchall()
 
     conn.close()
 
@@ -659,27 +586,10 @@ def gameday(request: Request):
             "courses": courses,
             "selected_tee_id": selected_tee_id,
             "selected_tee": selected_tee,
-            "allowance": allowance,
-            "game_date": game_date,
-            "first_tee_time": first_tee_time,
-            "tee_interval_mins": tee_interval_mins,
-            "game_format": game_format,
-            "format_guides": FORMAT_GUIDES,
-            "scoring_notes": scoring_notes,
-            "ntp_holes": ntp_holes,
-            "longest_drive_hole": longest_drive_hole,
-            "side_contests": side_contests,
-            "club_announcements": club_announcements,
-            "player_rows": player_rows,
-            "fourballs": fourballs,
-            "total_playing": total_playing,
-            "total_cart_riders": total_cart_riders,
-            "total_walkers": total_walkers,
-            "total_carts_needed": total_carts_needed,
-            "upcoming_calendar": upcoming_calendar,
+            "player_handicaps": player_handicaps,
+            "allowance": int(allowance),
         },
     )
-
 
 @app.post("/gameday/save")
 async def save_gameday_plan(request: Request):
