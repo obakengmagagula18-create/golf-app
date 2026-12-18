@@ -549,27 +549,8 @@ def player_detail(request: Request, player_id: int):
         "lowest_count": lowest_count,
         "unplayed_games": unplayed_games,
         "current_user": current_user,
+        "is_admin": is_admin(request),
     })
-
-FORMAT_GUIDES = {
-    "Individual Stableford": {
-        "recommended_allowance": 95,
-        "summary": "Points per hole based on Net score vs Par: Net Double Bogey or worse = 0 pts, Net Bogey = 1 pt, Net Par = 2 pts, Net Birdie = 3 pts, Net Eagle = 4 pts. Highest points wins.",
-    },
-    "Individual Medal (Stroke Play)": {
-        "recommended_allowance": 95,
-        "summary": "Every stroke counts. Total Gross strokes minus your Playing Handicap = Net Score. Lowest Net Score wins (Net Double Bogey max per hole applies for WHS).",
-    },
-    "Betterball Stableford (Pairs)": {
-        "recommended_allowance": 85,
-        "summary": "Players compete in pairs (Cart partners or Pair A vs Pair B). Both play their own ball; the higher Stableford points score on each hole counts for the pair.",
-    },
-    "Fourball Alliance (2 Scores to Count)": {
-        "recommended_allowance": 85,
-        "summary": "All 4 players in the group form one team. Each plays their own ball and the best 2 Stableford scores on each hole are added together.",
-    },
-}
-
 
 def compute_tee_time(start_time_str: str, group_index: int, interval_mins: int) -> str:
     try:
