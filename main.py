@@ -1355,6 +1355,7 @@ def membership_page(request: Request):
         {
             "request": request,
             "current_user": current_user,
+            "is_admin": is_admin(request),
             "members": members,
             "total_members": len(raw_players),
             "active_count": active_count,
@@ -1369,6 +1370,9 @@ def membership_page(request: Request):
 
 @app.post("/membership/add")
 async def add_member(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -1402,6 +1406,9 @@ async def add_member(request: Request):
 
 @app.post("/membership/edit/{player_id}")
 async def edit_member(player_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -1436,6 +1443,9 @@ async def edit_member(player_id: int, request: Request):
 
 @app.post("/membership/status/{player_id}")
 async def toggle_member_status(player_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -1452,54 +1462,12 @@ async def toggle_member_status(player_id: int, request: Request):
 
 
 @app.post("/membership/delete/{player_id}")
-def remove_member(player_id: int):
+def remove_member(player_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     delete_player(player_id)
     return RedirectResponse(url="/membership", status_code=303)
-
-@app.get("/handicap")
-def handicap_overview(request: Request):
-    current_user = get_current_user(request)
-    if not current_user:
-        return RedirectResponse(url="/login", status_code=303)
-
-    conn = get_db_connection()
-    players = conn.execute("SELECT * FROM players ORDER BY name ASC").fetchall()
-    rows = []
-
-    for p in players:
-        rounds = conn.execute(
-            "SELECT score_differential, date_played FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
-            (p["id"],),
-        ).fetchall()
-        diffs = [r["score_differential"] for r in rounds]
-        h_index = calculate_handicap_index(diffs)
-        lowest_count = get_lowest_differential_count(len(rounds))
-        latest_date = rounds[0]["date_played"] if rounds else "No rounds"
-
-        rows.append({
-            "id": p["id"],
-            "name": p["name"],
-            "handicap_index": h_index if h_index is not None else "Unassigned",
-            "h_sort": h_index if h_index is not None else 999.0,
-            "total_rounds": len(rounds),
-            "lowest_count": lowest_count,
-            "latest_date": latest_date,
-            "hna_handicap": p["hna_handicap"] if "hna_handicap" in p.keys() else None,
-        })
-
-    conn.close()
-    assigned_count = sum(1 for r in rows if r["handicap_index"] != "Unassigned")
-
-    return templates.TemplateResponse(
-        "handicap.html",
-        {
-            "request": request,
-            "current_user": current_user,
-            "members": rows,
-            "assigned_count": assigned_count,
-        },
-    )
-
 
 # --- CLUB FINANCE ROUTES ---
 
