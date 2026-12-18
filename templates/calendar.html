@@ -24,7 +24,7 @@
 
         <button
             type="button"
-            onclick="toggleAddGamePanel()"
+            onclick="guardedToggleAddGamePanel()"
             class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition cursor-pointer shrink-0"
         >
             + Schedule New Game
@@ -47,7 +47,7 @@
             </button>
         </div>
 
-        <form action="/calendar/add" method="POST" class="p-6 space-y-5">
+        <form id="calendarAddForm" action="/calendar/add" method="POST" onsubmit="return handleCalendarFormSubmit(event, 'calendarAddForm')" class="p-6 space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -161,8 +161,8 @@
         </form>
     </div>
 
-    <!-- Edit Game Panel (Shown when ?edit_id= is active) -->
-    {% if game_to_edit %}
+    <!-- Edit Game Panel (Shown when ?edit_id= is active and unlocked) -->
+    {% if game_to_edit and is_admin %}
     <div class="bg-white/95 rounded-2xl shadow-sm border-2 border-[#0e5a2c]/40 overflow-hidden">
         <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
             <div class="font-bold text-base">Edit Game: {{ game_to_edit.title }}</div>
@@ -174,7 +174,7 @@
             </a>
         </div>
 
-        <form action="/calendar/edit/{{ game_to_edit.id }}" method="POST" class="p-6 space-y-5">
+        <form id="calendarEditForm" action="/calendar/edit/{{ game_to_edit.id }}" method="POST" onsubmit="return handleCalendarFormSubmit(event, 'calendarEditForm')" class="p-6 space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -305,6 +305,7 @@
 
         <div class="divide-y divide-slate-200/80">
             {% for g in games %}
+            {% set edit_url = '/calendar?edit_id=' ~ g.id %}
             <div class="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/90 transition">
                 <div class="flex items-start gap-4 min-w-0">
                     <div class="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center shrink-0">
@@ -325,15 +326,17 @@
 
                 <div class="flex items-center gap-3 shrink-0">
                     <a
-                        href="/calendar?edit_id={{ g.id }}"
+                        href="{{ edit_url }}"
+                        onclick="return guardedEditGame(event, '{{ edit_url }}')"
                         class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg transition"
                     >
                         Edit
                     </a>
                     <form
+                        id="deleteGameForm_{{ g.id }}"
                         action="/calendar/delete/{{ g.id }}"
                         method="POST"
-                        onsubmit="return confirm('Delete this scheduled game?');"
+                        onsubmit="return guardedDeleteGame(event, 'deleteGameForm_{{ g.id }}')"
                     >
                         <button
                             type="submit"
@@ -354,7 +357,138 @@
 
 </section>
 
+<!-- Admin Password Pop-Up Modal -->
+<div id="adminPasswordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 px-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <h2 class="font-bold text-base">Admin Password Required</h2>
+            <button
+                type="button"
+                onclick="closePasswordModal()"
+                class="text-emerald-100 hover:text-white text-sm font-bold cursor-pointer"
+            >
+                ✕
+            </button>
+        </div>
+
+        <form id="modalPasswordForm" onsubmit="submitPasswordModal(event)" class="p-6 space-y-4">
+            <p class="text-xs text-slate-600">
+                Enter the admin password to add, edit, or delete scheduled games.
+            </p>
+
+            <div>
+                <label for="modalPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Password
+                </label>
+                <input
+                    type="password"
+                    id="modalPasswordInput"
+                    required
+                    placeholder="Enter admin password..."
+                    class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                >
+            </div>
+
+            <div id="modalPasswordError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                Wrong password. Please enter the right password to continue.
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                    type="button"
+                    onclick="closePasswordModal()"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-4 py-2 rounded-lg text-xs transition cursor-pointer"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    id="modalPasswordSubmitBtn"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-bold px-5 py-2 rounded-lg text-xs transition cursor-pointer"
+                >
+                    Confirm &amp; Continue
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+let IS_CALENDAR_ADMIN = {{ 'true' if is_admin else 'false' }};
+let pendingCalendarCallback = null;
+
+function openPasswordModal(onSuccess) {
+    pendingCalendarCallback = onSuccess;
+    const modal = document.getElementById("adminPasswordModal");
+    const input = document.getElementById("modalPasswordInput");
+    const err = document.getElementById("modalPasswordError");
+    if (err) err.classList.add("hidden");
+    if (input) input.value = "";
+    if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(() => input && input.focus(), 50);
+    }
+}
+
+function closePasswordModal() {
+    pendingCalendarCallback = null;
+    const modal = document.getElementById("adminPasswordModal");
+    const err = document.getElementById("modalPasswordError");
+    if (err) err.classList.add("hidden");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+    }
+}
+
+async function submitPasswordModal(event) {
+    event.preventDefault();
+    const input = document.getElementById("modalPasswordInput");
+    const err = document.getElementById("modalPasswordError");
+    const btn = document.getElementById("modalPasswordSubmitBtn");
+    const pwd = input ? input.value : "";
+
+    if (!pwd) return;
+    if (btn) btn.disabled = true;
+
+    try {
+        const body = new URLSearchParams();
+        body.append("password", pwd);
+
+        const res = await fetch("/api/admin/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString(),
+        });
+
+        if (res.ok) {
+            IS_CALENDAR_ADMIN = true;
+            const callback = pendingCalendarCallback;
+            closePasswordModal();
+            if (typeof callback === "function") {
+                callback();
+            }
+        } else {
+            if (err) {
+                err.textContent = "Wrong password. Please punch in the right one.";
+                err.classList.remove("hidden");
+            }
+            if (input) {
+                input.select();
+                input.focus();
+            }
+        }
+    } catch (e) {
+        if (err) {
+            err.textContent = "Could not verify password. Try again.";
+            err.classList.remove("hidden");
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
 function toggleAddGamePanel(forceState) {
     const panel = document.getElementById("add-game-panel");
     if (!panel) return;
@@ -366,6 +500,55 @@ function toggleAddGamePanel(forceState) {
     if (!panel.classList.contains("hidden")) {
         panel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+}
+
+function guardedToggleAddGamePanel() {
+    if (IS_CALENDAR_ADMIN) {
+        toggleAddGamePanel();
+        return;
+    }
+    openPasswordModal(() => {
+        toggleAddGamePanel(true);
+    });
+}
+
+function guardedEditGame(event, editUrl) {
+    if (IS_CALENDAR_ADMIN) {
+        return true;
+    }
+    event.preventDefault();
+    openPasswordModal(() => {
+        window.location.href = editUrl;
+    });
+    return false;
+}
+
+function handleCalendarFormSubmit(event, formId) {
+    if (IS_CALENDAR_ADMIN) {
+        return true;
+    }
+    event.preventDefault();
+    const form = document.getElementById(formId);
+    openPasswordModal(() => {
+        if (form) form.submit();
+    });
+    return false;
+}
+
+function guardedDeleteGame(event, formId) {
+    event.preventDefault();
+    const form = document.getElementById(formId);
+    const runDelete = () => {
+        if (confirm("Delete this scheduled game?") && form) {
+            form.submit();
+        }
+    };
+    if (IS_CALENDAR_ADMIN) {
+        runDelete();
+        return false;
+    }
+    openPasswordModal(runDelete);
+    return false;
 }
 
 function syncCourseName(selectEl, inputId) {

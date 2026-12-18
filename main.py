@@ -1135,6 +1135,7 @@ def calendar_page(request: Request):
         {
             "request": request,
             "current_user": current_user,
+            "is_admin": is_admin(request),
             "games": games,
             "tees": tees,
             "game_to_edit": game_to_edit,
@@ -1144,6 +1145,9 @@ def calendar_page(request: Request):
 
 @app.post("/calendar/add")
 async def add_club_game(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -1191,6 +1195,9 @@ async def add_club_game(request: Request):
 
 @app.post("/calendar/edit/{game_id}")
 async def edit_club_game(game_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -1238,7 +1245,10 @@ async def edit_club_game(game_id: int, request: Request):
 
 
 @app.post("/calendar/delete/{game_id}")
-def delete_club_game(game_id: int):
+def delete_club_game(game_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     conn = get_db_connection()
     conn.execute("DELETE FROM club_games WHERE id = ?", (game_id,))
     conn.commit()
