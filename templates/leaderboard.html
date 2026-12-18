@@ -44,7 +44,7 @@
 <section class="max-w-6xl mx-auto px-8 py-8 space-y-8">
 
     <!-- Collapsible Record / Edit Game Finishing Position Panel -->
-    <div id="position-panel" class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden {% if not edit_date %}hidden{% endif %}">
+    <div id="position-panel" class="bg-white/95 rounded-2xl shadow-sm border border-slate-200 overflow-hidden {% if not edit_date or not is_admin %}hidden{% endif %}">
         <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
             <div class="font-bold text-base">
                 {% if edit_date %}
@@ -62,7 +62,7 @@
             </button>
         </div>
 
-        <form action="/leaderboard/record" method="POST" class="p-6 space-y-6">
+        <form id="leaderboardRecordForm" action="/leaderboard/record" method="POST" onsubmit="return handleLeaderboardSubmit(event)" class="p-6 space-y-6">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -179,7 +179,7 @@
                     <span class="text-xs text-emerald-200">{{ total_games_count }} Game Days Recorded</span>
                     <button
                         type="button"
-                        onclick="openNewPositionPanel()"
+                        onclick="guardedOpenNewPositionPanel()"
                         class="text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-900 px-3.5 py-1.5 rounded-lg transition cursor-pointer"
                     >
                         Record Game Finishing Position
@@ -268,6 +268,7 @@
                 </div>
                 <div class="divide-y divide-slate-100 text-xs">
                     {% for g in recorded_games %}
+                    {% set edit_url = '/leaderboard?edit_date=' ~ g.game_date ~ ('&tee_id=' ~ g.tee_id if g.tee_id else '') %}
                     <div class="px-5 py-3 flex items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="font-bold text-slate-900">{{ g.game_date }}</div>
@@ -276,7 +277,8 @@
                         <div class="flex items-center gap-3 shrink-0">
                             <span class="font-bold text-[#0e5a2c]">Top: {{ g.top_points }} pts</span>
                             <a
-                                href="/leaderboard?edit_date={{ g.game_date }}{% if g.tee_id %}&tee_id={{ g.tee_id }}{% endif %}"
+                                href="{{ edit_url }}"
+                                onclick="return guardedEditGame(event, '{{ edit_url }}')"
                                 class="text-blue-600 hover:text-blue-800 font-semibold underline"
                             >
                                 Edit
@@ -293,8 +295,171 @@
 
 </section>
 
+<!-- Admin Password Pop-Up Modal -->
+<div id="adminPasswordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 px-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <h2 class="font-bold text-base">Admin Password Required</h2>
+            <button
+                type="button"
+                onclick="closePasswordModal()"
+                class="text-emerald-100 hover:text-white text-sm font-bold cursor-pointer"
+            >
+                ✕
+            </button>
+        </div>
+
+        <form id="modalPasswordForm" onsubmit="submitPasswordModal(event)" class="p-6 space-y-4">
+            <p class="text-xs text-slate-600">
+                Enter the admin password to add or edit leaderboard finishing positions.
+            </p>
+
+            <div>
+                <label for="modalPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Password
+                </label>
+                <input
+                    type="password"
+                    id="modalPasswordInput"
+                    required
+                    placeholder="Enter admin password..."
+                    class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                >
+            </div>
+
+            <div id="modalPasswordError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                Wrong password. Please enter the right password to continue.
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                    type="button"
+                    onclick="closePasswordModal()"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-4 py-2 rounded-lg text-xs transition cursor-pointer"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    id="modalPasswordSubmitBtn"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-bold px-5 py-2 rounded-lg text-xs transition cursor-pointer"
+                >
+                    Confirm &amp; Continue
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 const PLAYER_IDS = [{% for p in players %}{{ p.id }}{% if not loop.last %}, {% endif %}{% endfor %}];
+let IS_LEADERBOARD_ADMIN = {{ 'true' if is_admin else 'false' }};
+let pendingActionCallback = null;
+
+function openPasswordModal(onSuccess) {
+    pendingActionCallback = onSuccess;
+    const modal = document.getElementById("adminPasswordModal");
+    const input = document.getElementById("modalPasswordInput");
+    const err = document.getElementById("modalPasswordError");
+    if (err) err.classList.add("hidden");
+    if (input) input.value = "";
+    if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(() => input && input.focus(), 50);
+    }
+}
+
+function closePasswordModal() {
+    pendingActionCallback = null;
+    const modal = document.getElementById("adminPasswordModal");
+    const err = document.getElementById("modalPasswordError");
+    if (err) err.classList.add("hidden");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+    }
+}
+
+async function submitPasswordModal(event) {
+    event.preventDefault();
+    const input = document.getElementById("modalPasswordInput");
+    const err = document.getElementById("modalPasswordError");
+    const btn = document.getElementById("modalPasswordSubmitBtn");
+    const pwd = input ? input.value : "";
+
+    if (!pwd) return;
+    if (btn) btn.disabled = true;
+
+    try {
+        const body = new URLSearchParams();
+        body.append("password", pwd);
+
+        const res = await fetch("/api/admin/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString(),
+        });
+
+        if (res.ok) {
+            IS_LEADERBOARD_ADMIN = true;
+            const callback = pendingActionCallback;
+            closePasswordModal();
+            if (typeof callback === "function") {
+                callback();
+            }
+        } else {
+            if (err) {
+                err.textContent = "Wrong password. Please punch in the right one.";
+                err.classList.remove("hidden");
+            }
+            if (input) {
+                input.select();
+                input.focus();
+            }
+        }
+    } catch (e) {
+        if (err) {
+            err.textContent = "Could not verify password. Try again.";
+            err.classList.remove("hidden");
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function guardedOpenNewPositionPanel() {
+    if (IS_LEADERBOARD_ADMIN) {
+        openNewPositionPanel();
+        return;
+    }
+    openPasswordModal(() => {
+        openNewPositionPanel();
+    });
+}
+
+function guardedEditGame(event, editUrl) {
+    if (IS_LEADERBOARD_ADMIN) {
+        return true;
+    }
+    event.preventDefault();
+    openPasswordModal(() => {
+        window.location.href = editUrl;
+    });
+    return false;
+}
+
+function handleLeaderboardSubmit(event) {
+    if (IS_LEADERBOARD_ADMIN) {
+        return true;
+    }
+    event.preventDefault();
+    const form = document.getElementById("leaderboardRecordForm");
+    openPasswordModal(() => {
+        if (form) form.submit();
+    });
+    return false;
+}
 
 function openNewPositionPanel() {
     if (window.location.search.includes("edit_date=")) {
@@ -365,7 +530,7 @@ function recalcRow(pid) {
     ptsEl.className = "py-3 px-4 text-right font-bold text-[#0e5a2c]";
 }
 
-if (window.location.hash === "#open-new") {
+if (window.location.hash === "#open-new" && IS_LEADERBOARD_ADMIN) {
     openNewPositionPanel();
 }
 </script>

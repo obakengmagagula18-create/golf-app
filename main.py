@@ -3,7 +3,7 @@ import os
 import json
 from datetime import datetime, timedelta
 from fastapi import FastAPI, Request, Form, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from database import (
     init_db,
@@ -66,7 +66,22 @@ def lock_admin(request: Request):
     response.delete_cookie("big_admin_auth")
     return response
 
+@app.post("/api/admin/verify")
+async def verify_admin_api(request: Request):
+    form_data = await request.form()
+    password = (form_data.get("password") or "").strip()
+    if password != ADMIN_PASSWORD:
+        return JSONResponse({"ok": False, "detail": "Invalid admin password"}, status_code=401)
 
+    response = JSONResponse({"ok": True})
+    response.set_cookie(
+        key="big_admin_auth",
+        value="1",
+        max_age=60 * 60 * 24 * 7,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
 
 def get_current_user(request: Request) -> str | None:
     raw = request.cookies.get("big_user")
@@ -925,8 +940,123 @@ def handle_delete_ext_round(ext_round_id: int, request: Request):
     delete_external_round(ext_round_id)
     return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
 
+@app.get("/leaderboard")
+def leaderboard_page(request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    edit_date = (request.query_params.get("edit_date") or "").strip() or None
+    edit_tee_raw = (request.query_params.get("tee_id") or "").strip()
+    edit_tee_id = int(edit_tee_raw) if edit_tee_raw.isdigit() else None
+
+    conn = get_db_connection()
+    players = conn.execute("SELECT * FROM players ORDER BY name ASC").fetchall()
+    tees = conn.execute("""
+        SELECT tees.id, courses.course_name, tees.tee_name
+        FROM tees JOIN courses ON tees.course_id = courses.id
+        ORDER BY courses.course_name, tees.tee_name
+    """).fetchall()
+
+    standings = []
+    for p in players:
+        gp_rows = conn.execute(
+            """
+            SELECT game_date, points_earned, attended
+            FROM game_points
+            WHERE player_id = ?
+            ORDER BY game_date DESC, id DESC
+            """,
+            (p["id"],),
+        ).fetchall()
+        total_points = sum(r["points_earned"] for r in gp_rows)
+        games_attended = sum(1 for r in gp_rows if r["attended"] == 1)
+        last_points = gp_rows[0]["points_earned"] if gp_rows else 0
+
+        rounds = conn.execute(
+            "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
+            (p["id"],),
+        ).fetchall()
+        diffs = [r["score_differential"] for r in rounds]
+        h_index = calculate_handicap_index(diffs)
+
+        standings.append({
+            "id": p["id"],
+            "name": p["name"],
+            "games_attended": games_attended,
+            "handicap_index": h_index if h_index is not None else "Unassigned",
+            "h_sort": h_index if h_index is not None else 999.0,
+            "last_points": last_points,
+            "total_points": total_points,
+        })
+
+    standings.sort(key=lambda x: (-x["total_points"], -x["games_attended"], x["h_sort"], x["name"]))
+    champion = standings[0] if standings and standings[0]["total_points"] > 0 else None
+
+    recorded_games_rows = conn.execute(
+        """
+        SELECT
+            gp.game_date,
+            MAX(gp.tee_id) AS tee_id,
+            COALESCE(MAX(courses.course_name), 'Club Game') AS course_name,
+            SUM(CASE WHEN gp.attended = 1 THEN 1 ELSE 0 END) AS attendees,
+            COALESCE(MAX(gp.points_earned), 0) AS top_points
+        FROM game_points gp
+        LEFT JOIN tees ON gp.tee_id = tees.id
+        LEFT JOIN courses ON tees.course_id = courses.id
+        GROUP BY gp.game_date
+        ORDER BY gp.game_date DESC
+        """
+    ).fetchall()
+    recorded_games = [dict(r) for r in recorded_games_rows]
+    total_games_count = len(recorded_games)
+
+    edit_entries = {}
+    if edit_date:
+        rows = conn.execute(
+            "SELECT player_id, finish_position, points_earned, attended FROM game_points WHERE game_date = ?",
+            (edit_date,),
+        ).fetchall()
+        for r in rows:
+            edit_entries[r["player_id"]] = {
+                "finish_position": r["finish_position"],
+                "points_earned": r["points_earned"],
+                "attended": bool(r["attended"]),
+            }
+            if edit_tee_id is None:
+                tee_row = conn.execute(
+                    "SELECT tee_id FROM game_points WHERE game_date = ? AND tee_id IS NOT NULL LIMIT 1",
+                    (edit_date,),
+                ).fetchone()
+                if tee_row:
+                    edit_tee_id = tee_row["tee_id"]
+
+    conn.close()
+
+    return templates.TemplateResponse(
+        "leaderboard.html",
+        {
+            "request": request,
+            "current_user": current_user,
+            "is_admin": is_admin(request),
+            "players": players,
+            "tees": tees,
+            "standings": standings,
+            "champion": champion,
+            "recorded_games": recorded_games,
+            "total_games_count": total_games_count,
+            "edit_date": edit_date,
+            "edit_tee_id": edit_tee_id,
+            "edit_entries": edit_entries,
+        },
+    )
+
+
 @app.post("/leaderboard/record")
 async def record_game_leaderboard(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
@@ -962,7 +1092,7 @@ async def record_game_leaderboard(request: Request):
     conn.commit()
     conn.close()
     return RedirectResponse(url="/leaderboard", status_code=303)
-  
+
 # --- CLUB CALENDAR ROUTES ---
 
 @app.get("/calendar")
