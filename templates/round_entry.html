@@ -39,7 +39,7 @@
                 </label>
             </div>
 
-            <form action="/rounds/add" method="POST" class="space-y-6" id="roundForm">
+            <form action="/rounds/add" method="POST" onsubmit="return handleRoundFormSubmit(event)" class="space-y-6" id="roundForm">
                 <input type="hidden" name="entry_type" id="hiddenEntryType" value="single">
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -124,7 +124,155 @@
     </div>
 </section>
 
+<!-- Admin Password Pop-Up Modal -->
+<div id="adminPasswordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 px-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+        <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between">
+            <h2 class="font-bold text-base">Admin Password Required</h2>
+            <button
+                type="button"
+                onclick="closePasswordModal()"
+                class="text-emerald-100 hover:text-white text-sm font-bold cursor-pointer"
+            >
+                ✕
+            </button>
+        </div>
+
+        <form id="modalPasswordForm" onsubmit="submitPasswordModal(event)" class="p-6 space-y-4">
+            <p class="text-xs text-slate-600">
+                Enter the admin password to save golf round scores.
+            </p>
+
+            <div>
+                <label for="modalPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Password
+                </label>
+                <input
+                    type="password"
+                    id="modalPasswordInput"
+                    required
+                    placeholder="Enter admin password..."
+                    class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0e5a2c]"
+                >
+            </div>
+
+            <div id="modalPasswordError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                Wrong password. Please enter the right password to continue.
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                    type="button"
+                    onclick="closePasswordModal()"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-4 py-2 rounded-lg text-xs transition cursor-pointer"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    id="modalPasswordSubmitBtn"
+                    class="bg-[#14532d] hover:bg-[#166534] text-white font-bold px-5 py-2 rounded-lg text-xs transition cursor-pointer"
+                >
+                    Confirm &amp; Continue
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+let IS_ROUND_ADMIN = {{ 'true' if is_admin else 'false' }};
+let pendingRoundCallback = null;
+
+function openPasswordModal(onSuccess) {
+    pendingRoundCallback = onSuccess;
+    const modal = document.getElementById("adminPasswordModal");
+    const input = document.getElementById("modalPasswordInput");
+    const err = document.getElementById("modalPasswordError");
+    if (err) err.classList.add("hidden");
+    if (input) input.value = "";
+    if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(() => input && input.focus(), 50);
+    }
+}
+
+function closePasswordModal() {
+    pendingRoundCallback = null;
+    const modal = document.getElementById("adminPasswordModal");
+    const err = document.getElementById("modalPasswordError");
+    if (err) err.classList.add("hidden");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+    }
+}
+
+async function submitPasswordModal(event) {
+    event.preventDefault();
+    const input = document.getElementById("modalPasswordInput");
+    const err = document.getElementById("modalPasswordError");
+    const btn = document.getElementById("modalPasswordSubmitBtn");
+    const pwd = input ? input.value : "";
+
+    if (!pwd) return;
+    if (btn) btn.disabled = true;
+
+    try {
+        const body = new URLSearchParams();
+        body.append("password", pwd);
+
+        const res = await fetch("/api/admin/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString(),
+        });
+
+        if (res.ok) {
+            IS_ROUND_ADMIN = true;
+            const callback = pendingRoundCallback;
+            closePasswordModal();
+            if (typeof callback === "function") {
+                callback();
+            }
+        } else {
+            if (err) {
+                err.textContent = "Wrong password. Please punch in the right one.";
+                err.classList.remove("hidden");
+            }
+            if (input) {
+                input.select();
+                input.focus();
+            }
+        }
+    } catch (e) {
+        if (err) {
+            err.textContent = "Could not verify password. Try again.";
+            err.classList.remove("hidden");
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function handleRoundFormSubmit(event) {
+    if (IS_ROUND_ADMIN) {
+        return true;
+    }
+    event.preventDefault();
+    const form = document.getElementById("roundForm");
+    openPasswordModal(() => {
+        if (!form) return;
+        if (typeof form.requestSubmit === "function") {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    });
+    return false;
+}
+
 function switchEntryType() {
     const isBatch = document.querySelector('input[name="entry_type"][value="batch"]').checked;
     document.getElementById('hiddenEntryType').value = isBatch ? 'batch' : 'single';

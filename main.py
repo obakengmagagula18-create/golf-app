@@ -346,7 +346,6 @@ async def add_course_submit(request: Request):
     conn.close()
     return RedirectResponse(url="/courses", status_code=303)
 
-
 @app.get("/rounds/add")
 def round_entry_form(request: Request):
     current_user = get_current_user(request)
@@ -363,9 +362,14 @@ def round_entry_form(request: Request):
     conn.close()
     return templates.TemplateResponse(
         "round_entry.html",
-        {"request": request, "players": players, "tees": tees, "current_user": current_user},
+        {
+            "request": request,
+            "players": players,
+            "tees": tees,
+            "current_user": current_user,
+            "is_admin": is_admin(request),
+        },
     )
-
 
 @app.get("/tees/{tee_id}/holes")
 def get_tee_holes(tee_id: int):
