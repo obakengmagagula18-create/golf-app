@@ -199,53 +199,64 @@ document.getElementById('teeSelect').addEventListener('change', () => {
 });
 
 /// Lock course for the date, but allow switching between tees of that course
+
+const teeSelectEl = document.getElementById('teeSelect');
+const allTeeOptions = Array.from(teeSelectEl.options)
+    .filter(opt => opt.value !== '')
+    .map(opt => ({
+        value: opt.value,
+        courseId: String(opt.dataset.courseId || ''),
+        text: opt.textContent,
+    }));
+
+function renderTeeOptions(lockedCourseId = null, preferredTeeId = null) {
+    const previousValue = preferredTeeId || teeSelectEl.value;
+    teeSelectEl.innerHTML = '<option value="">Select Course / Tee...</option>';
+
+    const filtered = lockedCourseId
+        ? allTeeOptions.filter(t => t.courseId === String(lockedCourseId))
+        : allTeeOptions;
+
+    filtered.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.value;
+        opt.dataset.courseId = t.courseId;
+        opt.textContent = t.text;
+        teeSelectEl.appendChild(opt);
+    });
+
+    if (filtered.some(t => t.value === String(previousValue))) {
+        teeSelectEl.value = String(previousValue);
+    } else if (filtered.length === 1) {
+        teeSelectEl.value = filtered[0].value;
+    } else {
+        teeSelectEl.value = '';
+    }
+}
+
 document.getElementById('date_played').addEventListener('change', async function() {
     const selectedDate = this.value;
-    const teeSelect = document.getElementById('teeSelect');
-    const options = Array.from(teeSelect.options);
-
-    // Remove any old hidden tee lock if present
     const oldHidden = document.getElementById('hidden_tee_id');
     if (oldHidden) oldHidden.remove();
-    teeSelect.removeAttribute('disabled');
+    teeSelectEl.removeAttribute('disabled');
 
     if (!selectedDate) {
-        options.forEach(opt => { opt.hidden = false; opt.disabled = false; });
+        renderTeeOptions(null);
         return;
     }
 
-    const response = await fetch(`/api/get-course-by-date?date_played=${selectedDate}`);
+    const response = await fetch(`/api/get-course-by-date?date_played=${encodeURIComponent(selectedDate)}`);
     const data = await response.json();
 
     if (data.course_id) {
-        const lockedCourseId = String(data.course_id);
-        let firstMatchingTeeId = null;
-
-        options.forEach(opt => {
-            if (!opt.value) return;
-            const matches = opt.dataset.courseId === lockedCourseId;
-            opt.hidden = !matches;
-            opt.disabled = !matches;
-            if (matches && !firstMatchingTeeId) {
-                firstMatchingTeeId = opt.value;
-            }
-        });
-
-        const currentOption = teeSelect.options[teeSelect.selectedIndex];
-        if (!currentOption || currentOption.dataset.courseId !== lockedCourseId) {
-            if (data.tee_id && options.some(o => o.value === String(data.tee_id) && !o.disabled)) {
-                teeSelect.value = String(data.tee_id);
-            } else if (firstMatchingTeeId) {
-                teeSelect.value = firstMatchingTeeId;
-            }
-        }
-
-        const isBatch = document.querySelector('input[name="entry_type"][value="batch"]').checked;
-        if (!isBatch && document.querySelector('input[name="entry_mode"]:checked').value === 'holes') {
-            loadHoles();
-        }
+        renderTeeOptions(data.course_id, data.tee_id ? String(data.tee_id) : null);
     } else {
-        options.forEach(opt => { opt.hidden = false; opt.disabled = false; });
+        renderTeeOptions(null);
+    }
+
+    const isBatch = document.querySelector('input[name="entry_type"][value="batch"]').checked;
+    if (!isBatch && document.querySelector('input[name="entry_mode"]:checked').value === 'holes') {
+        loadHoles();
     }
 });
 </script>

@@ -405,7 +405,7 @@ def round_entry_form(request: Request):
     conn = get_db_connection()
     players = conn.execute("SELECT * FROM players ORDER BY name").fetchall()
     tees = conn.execute("""
-        SELECT tees.id, courses.course_name, tees.tee_name, tees.par, tees.slope_rating, tees.course_rating
+        SELECT tees.id, tees.course_id, courses.course_name, tees.tee_name, tees.par, tees.slope_rating, tees.course_rating
         FROM tees JOIN courses ON tees.course_id = courses.id
         ORDER BY courses.course_name, tees.tee_name
     """).fetchall()
