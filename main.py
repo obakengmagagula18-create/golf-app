@@ -346,6 +346,55 @@ async def add_course_submit(request: Request):
     conn.close()
     return RedirectResponse(url="/courses", status_code=303)
 
+@app.post("/courses/{course_id}/tees/add")
+async def add_tee_to_course(course_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+    form_data = await request.form()
+    tee_name = (form_data.get("tee_name") or "").strip()
+    course_rating = float(form_data.get("course_rating"))
+    slope_rating = int(form_data.get("slope_rating"))
+    par = int(form_data.get("par"))
+    copy_from_tee_id = (form_data.get("copy_from_tee_id") or "").strip()
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    course = cursor.execute("SELECT id FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if not course:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Course not found")
+
+    cursor.execute(
+        "INSERT INTO tees (course_id, tee_name, course_rating, slope_rating, par) VALUES (?, ?, ?, ?, ?)",
+        (course_id, tee_name, course_rating, slope_rating, par),
+    )
+    new_tee_id = cursor.lastrowid
+
+    copied = False
+    if copy_from_tee_id.isdigit():
+        src_holes = cursor.execute(
+            "SELECT hole_number, par, stroke_index FROM holes WHERE tee_id = ? ORDER BY hole_number",
+            (int(copy_from_tee_id),),
+        ).fetchall()
+        if len(src_holes) == 18:
+            for h in src_holes:
+                cursor.execute(
+                    "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (?, ?, ?, ?)",
+                    (new_tee_id, h["hole_number"], h["par"], h["stroke_index"]),
+                )
+            copied = True
+
+    if not copied:
+        for i in range(1, 19):
+            cursor.execute(
+                "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (?, ?, ?, ?)",
+                (new_tee_id, i, 4, i),
+            )
+
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/courses", status_code=303)
+
 @app.get("/rounds/add")
 def round_entry_form(request: Request):
     current_user = get_current_user(request)
