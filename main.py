@@ -438,15 +438,20 @@ async def round_entry_submit(request: Request):
     date_played = form_data.get("date_played")
     conn = get_db_connection()
     cursor = conn.cursor()
-    existing_tee_id = get_course_for_date(date_played)
-    if existing_tee_id and existing_tee_id != tee_id:
+
+    tee = cursor.execute("SELECT * FROM tees WHERE id = ?", (tee_id,)).fetchone()
+    if not tee:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Selected tee not found")
+
+    existing_course_id = get_course_id_for_date(date_played)
+    if existing_course_id and existing_course_id != tee["course_id"]:
         conn.close()
         raise HTTPException(
             status_code=400,
             detail="Conflict: A different course is already registered for this date. All players must play the same course on the same date."
         )
 
-    tee = cursor.execute("SELECT * FROM tees WHERE id = ?", (tee_id,)).fetchone()
     if entry_type == "batch":
         player_ids = form_data.getlist("player_ids")
         for p_id_str in player_ids:
@@ -514,7 +519,6 @@ async def round_entry_submit(request: Request):
         conn.commit()
         conn.close()
         return RedirectResponse(url=f"/players/{player_id}", status_code=303)
-
 
 @app.post("/players/{player_id}/batch-rounds")
 async def batch_add_player_rounds(player_id: int, request: Request):
@@ -802,7 +806,8 @@ def handle_delete_player(request: Request, player_id: int):
 @app.get("/api/get-course-by-date")
 def api_get_course_by_date(date_played: str):
     tee_id = get_course_for_date(date_played)
-    return {"tee_id": tee_id}
+    course_id = get_course_id_for_date(date_played)
+    return {"tee_id": tee_id, "course_id": course_id}
 
 
 @app.post("/round/edit/{round_id}")

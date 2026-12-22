@@ -237,6 +237,20 @@ def get_course_for_date(date_played: str):
     conn.close()
     return row["tee_id"] if row else None
 
+def get_course_id_for_date(date_played: str):
+    conn = get_db_connection()
+    row = conn.execute(
+        """
+        SELECT tees.course_id
+        FROM rounds
+        JOIN tees ON rounds.tee_id = tees.id
+        WHERE rounds.date_played = ?
+        LIMIT 1
+        """,
+        (date_played,),
+    ).fetchone()
+    conn.close()
+    return row["course_id"] if row else None
 
 def delete_external_round(ext_round_id: int):
     conn = get_db_connection()
