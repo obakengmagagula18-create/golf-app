@@ -1655,6 +1655,7 @@ def finance_page(request: Request):
         {
             "request": request,
             "current_user": current_user,
+            "is_admin": is_admin(request),
             "collections": collections,
             "expenses": expenses,
             "ledger_events": ledger_events,
@@ -1705,7 +1706,9 @@ async def save_game_collection(request: Request):
 
 
 @app.post("/finance/collection/delete/{collection_id}")
-def delete_game_collection(collection_id: int):
+def delete_game_collection(collection_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     conn = get_db_connection()
     conn.execute("DELETE FROM game_collections WHERE id = ?", (collection_id,))
     conn.commit()
@@ -1747,7 +1750,9 @@ async def add_club_expense(request: Request):
 
 
 @app.post("/finance/expense/delete/{expense_id}")
-def delete_club_expense(expense_id: int):
+def delete_club_expense(expense_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
     conn = get_db_connection()
     conn.execute("DELETE FROM club_expenses WHERE id = ?", (expense_id,))
     conn.commit()
