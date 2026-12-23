@@ -302,7 +302,7 @@ def list_courses(request: Request):
     conn.close()
     return templates.TemplateResponse(
         "courses.html",
-        {"request": request, "courses": course_list, "current_user": current_user},
+        {"request": request, "courses": course_list, "current_user": current_user, "is_admin": is_admin(request),},
     )
 
 
@@ -557,6 +557,7 @@ def player_detail(request: Request, player_id: int):
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
+
 
     conn = get_db_connection()
     player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
