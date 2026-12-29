@@ -403,6 +403,57 @@ async def add_tee_to_course(course_id: int, request: Request):
     conn.close()
     return RedirectResponse(url="/courses", status_code=303)
 
+@app.post("/courses/{course_id}/edit")
+async def edit_course(course_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+    form_data = await request.form()
+    course_name = (form_data.get("course_name") or "").strip()
+    location = (form_data.get("location") or "").strip() or None
+
+    conn = get_db_connection()
+    existing = conn.execute("SELECT id FROM courses WHERE id = ?", (course_id,)).fetchone()
+    if not existing:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Course not found")
+
+    if course_name:
+        conn.execute(
+            "UPDATE courses SET course_name = ?, location = ? WHERE id = ?",
+            (course_name, location, course_id),
+        )
+        conn.commit()
+    conn.close()
+    return RedirectResponse(url="/courses", status_code=303)
+
+
+@app.post("/tees/{tee_id}/edit")
+async def edit_tee(tee_id: int, request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin password required")
+    form_data = await request.form()
+    tee_name = (form_data.get("tee_name") or "").strip()
+    course_rating = float(form_data.get("course_rating"))
+    slope_rating = int(form_data.get("slope_rating"))
+    par = int(form_data.get("par"))
+
+    conn = get_db_connection()
+    existing = conn.execute("SELECT id FROM tees WHERE id = ?", (tee_id,)).fetchone()
+    if not existing:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Tee not found")
+
+    conn.execute(
+        """
+        UPDATE tees
+        SET tee_name = ?, course_rating = ?, slope_rating = ?, par = ?
+        WHERE id = ?
+        """,
+        (tee_name, course_rating, slope_rating, par, tee_id),
+    )
+    conn.commit()
+    conn.close()
+    return RedirectResponse(url="/courses", status_code=303)
 
 @app.get("/rounds/add")
 def round_entry_form(request: Request):
