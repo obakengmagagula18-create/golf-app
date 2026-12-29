@@ -427,7 +427,7 @@ async def edit_course(course_id: int, request: Request):
     return RedirectResponse(url="/courses", status_code=303)
 
 
-@app.post("/tees/{tee_id}/edit")
+@app.post("/courses/tees/{tee_id}/edit")
 async def edit_tee(tee_id: int, request: Request):
     if not is_admin(request):
         raise HTTPException(status_code=403, detail="Admin password required")
