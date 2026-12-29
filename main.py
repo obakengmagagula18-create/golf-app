@@ -14,7 +14,7 @@ from database import (
     get_course_for_date,
     get_course_id_for_date,
     update_round,
-    delete_external_round
+    delete_external_round,
 )
 from handicap import (
     calculate_differential,
@@ -22,7 +22,7 @@ from handicap import (
     calculate_course_handicap,
     calculate_playing_handicap,
     calculate_handicap_index,
-    get_lowest_differential_count
+    get_lowest_differential_count,
 )
 
 app = FastAPI(title="Brethren In Golf (BIG)")
@@ -67,6 +67,7 @@ def lock_admin(request: Request):
     response.delete_cookie("big_admin_auth")
     return response
 
+
 @app.post("/api/admin/verify")
 async def verify_admin_api(request: Request):
     form_data = await request.form()
@@ -84,6 +85,7 @@ async def verify_admin_api(request: Request):
     )
     return response
 
+
 def get_current_user(request: Request) -> str | None:
     raw = request.cookies.get("big_user")
     return unquote(raw) if raw else None
@@ -92,6 +94,7 @@ def get_current_user(request: Request) -> str | None:
 @app.on_event("startup")
 def startup_event():
     init_db()
+
 
 def points_for_position(position: int | None, attended: bool = True) -> int:
     if not attended or position is None or position < 1:
@@ -109,6 +112,7 @@ def points_for_position(position: int | None, attended: bool = True) -> int:
         10: 22,
     }
     return table.get(position, 20)
+
 
 # --- LOGIN / LOGOUT ROUTES ---
 
@@ -215,7 +219,6 @@ def dashboard(request: Request):
         """
     ).fetchone()
 
-# Fetch scheduled games from club_games for Upcoming Events
     raw_club_games = conn.execute(
         """
         SELECT id, title, game_date, tee_time, course_name, format_type
@@ -302,7 +305,7 @@ def list_courses(request: Request):
     conn.close()
     return templates.TemplateResponse(
         "courses.html",
-        {"request": request, "courses": course_list, "current_user": current_user, "is_admin": is_admin(request),},
+        {"request": request, "courses": course_list, "current_user": current_user, "is_admin": is_admin(request)},
     )
 
 
@@ -329,23 +332,27 @@ async def add_course_submit(request: Request):
     par = int(form_data.get("par"))
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("INSERT INTO courses (course_name, location) VALUES (?, ?)", (course_name, location))
-    course_id = cursor.lastrowid
     cursor.execute(
-        "INSERT INTO tees (course_id, tee_name, course_rating, slope_rating, par) VALUES (?, ?, ?, ?, ?)",
-        (course_id, tee_name, course_rating, slope_rating, par)
+        "INSERT INTO courses (course_name, location) VALUES (%s, %s) RETURNING id",
+        (course_name, location),
     )
-    tee_id = cursor.lastrowid
+    course_id = cursor.fetchone()["id"]
+    cursor.execute(
+        "INSERT INTO tees (course_id, tee_name, course_rating, slope_rating, par) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+        (course_id, tee_name, course_rating, slope_rating, par),
+    )
+    tee_id = cursor.fetchone()["id"]
     for i in range(1, 19):
         h_par = int(form_data.get(f"par_{i}", 4))
         h_si = int(form_data.get(f"si_{i}", i))
         cursor.execute(
-            "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (?, ?, ?, ?)",
-            (tee_id, i, h_par, h_si)
+            "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (%s, %s, %s, %s)",
+            (tee_id, i, h_par, h_si),
         )
     conn.commit()
     conn.close()
     return RedirectResponse(url="/courses", status_code=303)
+
 
 @app.post("/courses/{course_id}/tees/add")
 async def add_tee_to_course(course_id: int, request: Request):
@@ -360,27 +367,27 @@ async def add_tee_to_course(course_id: int, request: Request):
 
     conn = get_db_connection()
     cursor = conn.cursor()
-    course = cursor.execute("SELECT id FROM courses WHERE id = ?", (course_id,)).fetchone()
+    course = cursor.execute("SELECT id FROM courses WHERE id = %s", (course_id,)).fetchone()
     if not course:
         conn.close()
         raise HTTPException(status_code=404, detail="Course not found")
 
     cursor.execute(
-        "INSERT INTO tees (course_id, tee_name, course_rating, slope_rating, par) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO tees (course_id, tee_name, course_rating, slope_rating, par) VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (course_id, tee_name, course_rating, slope_rating, par),
     )
-    new_tee_id = cursor.lastrowid
+    new_tee_id = cursor.fetchone()["id"]
 
     copied = False
     if copy_from_tee_id.isdigit():
         src_holes = cursor.execute(
-            "SELECT hole_number, par, stroke_index FROM holes WHERE tee_id = ? ORDER BY hole_number",
+            "SELECT hole_number, par, stroke_index FROM holes WHERE tee_id = %s ORDER BY hole_number",
             (int(copy_from_tee_id),),
         ).fetchall()
         if len(src_holes) == 18:
             for h in src_holes:
                 cursor.execute(
-                    "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (?, ?, ?, ?)",
+                    "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (%s, %s, %s, %s)",
                     (new_tee_id, h["hole_number"], h["par"], h["stroke_index"]),
                 )
             copied = True
@@ -388,13 +395,14 @@ async def add_tee_to_course(course_id: int, request: Request):
     if not copied:
         for i in range(1, 19):
             cursor.execute(
-                "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (?, ?, ?, ?)",
+                "INSERT INTO holes (tee_id, hole_number, par, stroke_index) VALUES (%s, %s, %s, %s)",
                 (new_tee_id, i, 4, i),
             )
 
     conn.commit()
     conn.close()
     return RedirectResponse(url="/courses", status_code=303)
+
 
 @app.get("/rounds/add")
 def round_entry_form(request: Request):
@@ -421,6 +429,7 @@ def round_entry_form(request: Request):
         },
     )
 
+
 @app.get("/tees/{tee_id}/holes")
 def get_tee_holes(tee_id: int):
     conn = get_db_connection()
@@ -440,7 +449,7 @@ async def round_entry_submit(request: Request):
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    tee = cursor.execute("SELECT * FROM tees WHERE id = ?", (tee_id,)).fetchone()
+    tee = cursor.execute("SELECT * FROM tees WHERE id = %s", (tee_id,)).fetchone()
     if not tee:
         conn.close()
         raise HTTPException(status_code=404, detail="Selected tee not found")
@@ -450,7 +459,7 @@ async def round_entry_submit(request: Request):
         conn.close()
         raise HTTPException(
             status_code=400,
-            detail="Conflict: A different course is already registered for this date. All players must play the same course on the same date."
+            detail="Conflict: A different course is already registered for this date. All players must play the same course on the same date.",
         )
 
     if entry_type == "batch":
@@ -463,8 +472,8 @@ async def round_entry_submit(request: Request):
                 adjusted_gross_score = gross_score
                 score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], adjusted_gross_score)
                 cursor.execute(
-                    "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, ?, ?, ?)",
-                    (p_id, tee_id, date_played, gross_score, adjusted_gross_score, score_diff)
+                    "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (p_id, tee_id, date_played, gross_score, adjusted_gross_score, score_diff),
                 )
         conn.commit()
         conn.close()
@@ -477,24 +486,24 @@ async def round_entry_submit(request: Request):
             adjusted_gross_score = gross_score
             score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], adjusted_gross_score)
             cursor.execute(
-                "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, ?, ?, ?)",
-                (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_diff)
+                "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (%s, %s, %s, %s, %s, %s)",
+                (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_diff),
             )
         else:
             past_rounds = cursor.execute(
-                "SELECT score_differential FROM rounds WHERE player_id = ? ORDER BY date_played DESC, id DESC",
-                (player_id,)
+                "SELECT score_differential FROM rounds WHERE player_id = %s ORDER BY date_played DESC, id DESC",
+                (player_id,),
             ).fetchall()
             diffs = [r["score_differential"] for r in past_rounds]
             h_index = calculate_handicap_index(diffs)
             ch = calculate_course_handicap(h_index, tee["slope_rating"], tee["course_rating"], tee["par"])
-            holes = cursor.execute("SELECT * FROM holes WHERE tee_id = ? ORDER BY hole_number", (tee_id,)).fetchall()
+            holes = cursor.execute("SELECT * FROM holes WHERE tee_id = %s ORDER BY hole_number", (tee_id,)).fetchall()
             hole_map = {h["hole_number"]: h for h in holes}
             cursor.execute(
-                "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, 0, 0, 0)",
-                (player_id, tee_id, date_played)
+                "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (%s, %s, %s, 0, 0, 0) RETURNING id",
+                (player_id, tee_id, date_played),
             )
-            round_id = cursor.lastrowid
+            round_id = cursor.fetchone()["id"]
             total_gross = 0
             total_adjusted = 0
             for i in range(1, 19):
@@ -509,21 +518,21 @@ async def round_entry_submit(request: Request):
                     adj_strokes = strokes
                 total_adjusted += adj_strokes
                 cursor.execute(
-                    "INSERT INTO hole_scores (round_id, hole_number, strokes, adjusted_strokes) VALUES (?, ?, ?, ?)",
-                    (round_id, i, strokes, adj_strokes)
+                    "INSERT INTO hole_scores (round_id, hole_number, strokes, adjusted_strokes) VALUES (%s, %s, %s, %s)",
+                    (round_id, i, strokes, adj_strokes),
                 )
             score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], total_adjusted)
             cursor.execute(
-                "UPDATE rounds SET gross_score = ?, adjusted_gross_score = ?, score_differential = ? WHERE id = ?",
-                (total_gross, total_adjusted, score_diff, round_id)
+                "UPDATE rounds SET gross_score = %s, adjusted_gross_score = %s, score_differential = %s WHERE id = %s",
+                (total_gross, total_adjusted, score_diff, round_id),
             )
         conn.commit()
         conn.close()
         return RedirectResponse(url=f"/players/{player_id}", status_code=303)
 
+
 @app.post("/players/{player_id}/batch-rounds")
 async def batch_add_player_rounds(player_id: int, request: Request):
-
     if not is_admin(request):
         raise HTTPException(status_code=403, detail="Admin password required")
     form_data = await request.form()
@@ -537,15 +546,15 @@ async def batch_add_player_rounds(player_id: int, request: Request):
             tee_id = int(tee_id_str)
             gross_score = int(gross_str)
             existing = cursor.execute(
-                "SELECT id FROM rounds WHERE player_id = ? AND date_played = ?",
-                (player_id, date_played)
+                "SELECT id FROM rounds WHERE player_id = %s AND date_played = %s",
+                (player_id, date_played),
             ).fetchone()
             if not existing:
-                tee = cursor.execute("SELECT slope_rating, course_rating FROM tees WHERE id = ?", (tee_id,)).fetchone()
+                tee = cursor.execute("SELECT slope_rating, course_rating FROM tees WHERE id = %s", (tee_id,)).fetchone()
                 score_diff = calculate_differential(tee["slope_rating"], tee["course_rating"], gross_score)
                 cursor.execute(
-                    "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (?, ?, ?, ?, ?, ?)",
-                    (player_id, tee_id, date_played, gross_score, gross_score, score_diff)
+                    "INSERT INTO rounds (player_id, tee_id, date_played, gross_score, adjusted_gross_score, score_differential) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (player_id, tee_id, date_played, gross_score, gross_score, score_diff),
                 )
     conn.commit()
     conn.close()
@@ -557,7 +566,6 @@ def player_detail(request: Request, player_id: int):
     current_user = get_current_user(request)
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
-
 
     conn = get_db_connection()
     player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
@@ -596,7 +604,7 @@ def player_detail(request: Request, player_id: int):
     for idx, r in enumerate(rounds):
         rounds_audit.append({
             "round": r,
-            "is_used": idx in used_indices and len(diffs) >= 5
+            "is_used": idx in used_indices and len(diffs) >= 5,
         })
     conn.close()
     return templates.TemplateResponse("player_detail.html", {
@@ -610,6 +618,7 @@ def player_detail(request: Request, player_id: int):
         "current_user": current_user,
         "is_admin": is_admin(request),
     })
+
 
 def compute_tee_time(start_time_str: str, group_index: int, interval_mins: int) -> str:
     try:
@@ -696,6 +705,7 @@ def gameday(request: Request):
         },
     )
 
+
 @app.post("/gameday/save")
 async def save_gameday_plan(request: Request):
     if not is_admin(request):
@@ -749,18 +759,18 @@ async def save_gameday_plan(request: Request):
         )
         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(id) DO UPDATE SET
-            game_date = excluded.game_date,
-            first_tee_time = excluded.first_tee_time,
-            tee_interval_mins = excluded.tee_interval_mins,
-            tee_id = excluded.tee_id,
-            allowance = excluded.allowance,
-            game_format = excluded.game_format,
-            scoring_notes = excluded.scoring_notes,
-            ntp_holes = excluded.ntp_holes,
-            longest_drive_hole = excluded.longest_drive_hole,
-            side_contests = excluded.side_contests,
-            club_announcements = excluded.club_announcements,
-            roster_json = excluded.roster_json,
+            game_date = EXCLUDED.game_date,
+            first_tee_time = EXCLUDED.first_tee_time,
+            tee_interval_mins = EXCLUDED.tee_interval_mins,
+            tee_id = EXCLUDED.tee_id,
+            allowance = EXCLUDED.allowance,
+            game_format = EXCLUDED.game_format,
+            scoring_notes = EXCLUDED.scoring_notes,
+            ntp_holes = EXCLUDED.ntp_holes,
+            longest_drive_hole = EXCLUDED.longest_drive_hole,
+            side_contests = EXCLUDED.side_contests,
+            club_announcements = EXCLUDED.club_announcements,
+            roster_json = EXCLUDED.roster_json,
             updated_at = CURRENT_TIMESTAMP
         """,
         (
@@ -782,12 +792,14 @@ async def save_gameday_plan(request: Request):
     conn.close()
     return RedirectResponse(url="/gameday", status_code=303)
 
+
 @app.post("/round/delete/{round_id}")
 def handle_delete_round(request: Request, round_id: int):
     if not is_admin(request):
         raise HTTPException(status_code=403, detail="Admin password required")
     delete_round(round_id)
     return RedirectResponse(url="/", status_code=303)
+
 
 @app.post("/player/edit/{player_id}")
 def handle_edit_player(request: Request, player_id: int, name: str = Form(...)):
@@ -968,7 +980,7 @@ async def add_audit_score(player_id: int, request: Request):
     conn = get_db_connection()
     conn.execute(
         "INSERT INTO external_rounds (player_id, date_played, course_name, gross_score, course_rating, slope_rating, score_differential) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (player_id, date_played, course_name, gross_score, course_rating, slope_rating, score_diff)
+        (player_id, date_played, course_name, gross_score, course_rating, slope_rating, score_diff),
     )
     conn.commit()
     conn.close()
@@ -980,6 +992,7 @@ def handle_delete_ext_round(ext_round_id: int, request: Request):
     player_id = request.query_params.get("player_id")
     delete_external_round(ext_round_id)
     return RedirectResponse(url=f"/audit/{player_id}", status_code=303)
+
 
 @app.get("/leaderboard")
 def leaderboard_page(request: Request):
@@ -1124,15 +1137,16 @@ async def record_game_leaderboard(request: Request):
             INSERT INTO game_points (game_date, tee_id, player_id, finish_position, points_earned, attended)
             VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(game_date, player_id) DO UPDATE SET
-                tee_id = excluded.tee_id,
-                finish_position = excluded.finish_position,
-                points_earned = excluded.points_earned,
-                attended = excluded.attended
+                tee_id = EXCLUDED.tee_id,
+                finish_position = EXCLUDED.finish_position,
+                points_earned = EXCLUDED.points_earned,
+                attended = EXCLUDED.attended
         """, (game_date, tee_id, pid, position, pts, 1 if attended else 0))
 
     conn.commit()
     conn.close()
     return RedirectResponse(url="/leaderboard", status_code=303)
+
 
 # --- CLUB CALENDAR ROUTES ---
 
@@ -1295,6 +1309,7 @@ def delete_club_game(game_id: int, request: Request):
     conn.commit()
     conn.close()
     return RedirectResponse(url="/calendar", status_code=303)
+
 
 # --- MEMBERSHIP ADMINISTRATION ROUTES ---
 
@@ -1558,6 +1573,7 @@ def handicap_overview(request: Request):
         },
     )
 
+
 # --- CLUB FINANCE ROUTES ---
 
 @app.get("/finance")
@@ -1568,7 +1584,6 @@ def finance_page(request: Request):
 
     conn = get_db_connection()
 
-    # Auto-sync any game_points dates that don't yet have a game_collections entry (R50 per attended player)
     unrecorded_dates = conn.execute(
         """
         SELECT
@@ -1586,8 +1601,9 @@ def finance_page(request: Request):
         collected = attendees * 50
         conn.execute(
             """
-            INSERT OR IGNORE INTO game_collections (game_date, fee_per_player, players_paid, amount_collected, notes, recorded_by)
+            INSERT INTO game_collections (game_date, fee_per_player, players_paid, amount_collected, notes, recorded_by)
             VALUES (?, 50, ?, ?, 'Auto-calculated from game attendance (R50/player)', 'System')
+            ON CONFLICT (game_date) DO NOTHING
             """,
             (row["game_date"], attendees, collected),
         )
@@ -1609,7 +1625,6 @@ def finance_page(request: Request):
 
     players = conn.execute("SELECT id, name FROM players ORDER BY name ASC").fetchall()
 
-    # Build chronological ledger entries with running balance
     ledger_events = []
     for c in collections:
         ledger_events.append({
@@ -1645,7 +1660,6 @@ def finance_page(request: Request):
         running += item["credit"] - item["debit"]
         item["running_balance"] = running
 
-    # Show most recent first for transparency
     ledger_events.reverse()
 
     conn.close()
@@ -1691,11 +1705,11 @@ async def save_game_collection(request: Request):
             INSERT INTO game_collections (game_date, fee_per_player, players_paid, amount_collected, notes, recorded_by)
             VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(game_date) DO UPDATE SET
-                fee_per_player = excluded.fee_per_player,
-                players_paid = excluded.players_paid,
-                amount_collected = excluded.amount_collected,
-                notes = excluded.notes,
-                recorded_by = excluded.recorded_by
+                fee_per_player = EXCLUDED.fee_per_player,
+                players_paid = EXCLUDED.players_paid,
+                amount_collected = EXCLUDED.amount_collected,
+                notes = EXCLUDED.notes,
+                recorded_by = EXCLUDED.recorded_by
             """,
             (game_date, fee_per_player, players_paid, amount_collected, notes, current_user),
         )
